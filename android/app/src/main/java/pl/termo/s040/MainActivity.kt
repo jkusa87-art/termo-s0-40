@@ -275,11 +275,17 @@ class MainActivity : Activity() {
         val buf = ByteBuffer.allocateDirect(cam.frameBytes).order(ByteOrder.LITTLE_ENDIAN)
         val u16 = ShortArray(cam.frameBytes / 2)
         var seq = 0; var frames = 0; var t0 = System.nanoTime(); var fps = 0f
-        var configured = false; var noFrame = 0
+        var configured = false; var noFrame = 0; var invalid = 0
+        fun invalidateMeasurement() {
+            val message = I18n.t("invalid_frame")
+            view.clearFrame(message)
+            runOnUiThread { status.text = message; if (recorder.active) stopRecording() }
+        }
         while (running) {
             val s = UvcIso.nativeReadFrame(buf, seq, 1000)
             if (s < 0) {
                 noFrame++
+                if (noFrame == 1) invalidateMeasurement()
                 log("brak klatek (${UvcIso.nativeStats()})")
                 if (noFrame >= 5) { log("zatrzymano: brak danych"); break }
                 continue
@@ -297,7 +303,8 @@ class MainActivity : Activity() {
             }
             buf.rewind(); buf.asShortBuffer().get(u16)
             val f = try { ThermalMath.decode(u16, cam.width, cam.heightTotal - CameraModel.ROWS_META) }
-                    catch (e: Exception) { log("decode: $e"); continue }
+                    catch (e: Exception) { if (invalid++ == 0) { log("decode: $e"); invalidateMeasurement() }; continue }
+            invalid = 0
             if (!emissivitySent) {
                 emissivitySent = true
                 if (abs(f.emissivity - emissivity) > 0.004f) {
@@ -314,7 +321,7 @@ class MainActivity : Activity() {
                 val txt = "%s   %s %.1f  %s %.1f  %s %.1f  %s %.1f °C   ε %.2f  %s  %s %.1f  %.0f fps%s".format(
                     label, I18n.t("min"), f.tMin, I18n.t("max"), f.tMax, I18n.t("avg"), f.mean(),
                     I18n.t("center"), f.tCenter, f.emissivity,
-                    I18n.t(if (highRange) "range_high" else "range_normal"), I18n.t("core"), f.tCore, fps,
+                    I18n.t(if (f.correctionM != 1.0) "range_high" else "range_normal"), I18n.t("core"), f.tCore, fps,
                     if (recorder.active) "   ● REC" else "")
                 view.statusText = txt
                 runOnUiThread { status.text = txt }
@@ -323,17 +330,22 @@ class MainActivity : Activity() {
     }
 
     private fun stop() {
+        stopRecording()
         running = false
         worker?.join(1500); worker = null
         camera?.close(); camera = null
+        view.clearFrame(I18n.t("no_camera"))
     }
 
     private fun toggleRange() {
         val cam = camera ?: return
-        highRange = !highRange
-        cam.command(if (highRange) UvcCamera.CMD_RANGE_HIGH else UvcCamera.CMD_RANGE_NORMAL)
-        if (highRange) { ThermalMath.correctionM = 1.17; ThermalMath.correctionB = -40.9 }
-        else { ThermalMath.correctionM = 1.0; ThermalMath.correctionB = 0.0 }
+        val next = !highRange
+        if (!cam.command(if (next) UvcCamera.CMD_RANGE_HIGH else UvcCamera.CMD_RANGE_NORMAL)) {
+            toast(I18n.t("invalid_frame")); return
+        }
+        highRange = next
+        ThermalMath.setHighRange(highRange)
+        view.clearFrame(I18n.t("invalid_frame"))
         toast(I18n.t(if (highRange) "range_high_toast" else "range_normal_toast"))
     }
 
@@ -392,7 +404,7 @@ class MainActivity : Activity() {
         java.io.File(dir, "$name.txt").writeText(
             "kamera=%s szer=%d wys=%d min=%.3f max=%.3f srodek=%.3f srednia=%.3f rdzen=%.2f fpa=%.3f migawka=%.2f emis=%.3f dist=%d air=%.2f refl=%.2f zakresM=%.3f zakresB=%.3f obrot=%d\n".format(
                 Locale.US, camera?.displayName ?: "?", f.width, f.height + CameraModel.ROWS_META, f.tMin, f.tMax, f.tCenter, f.mean(), f.tCore, f.tFpa, f.tShutter, f.emissivity, f.distance,
-                f.tAir, f.tRefl, ThermalMath.correctionM, ThermalMath.correctionB, view.rotation90 * 90))
+                f.tAir, f.tRefl, f.correctionM, f.correctionB, view.rotation90 * 90))
         log("zapisano surowa klatke: ${dir.absolutePath}/$name.raw")
     }
 

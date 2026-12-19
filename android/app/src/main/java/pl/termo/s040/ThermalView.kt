@@ -54,9 +54,12 @@ class ThermalView(context: Context) : View(context) {
 
     fun current(): ThermalFrame? = frame
 
-    fun setFrame(f: ThermalFrame) {
+    @Synchronized fun setFrame(f: ThermalFrame) {
+        if (frame?.let { it.width != f.width || it.height != f.height } == true) { touch = null; area = null; dragStart = null }
         render(f); frame = f; postInvalidate()
     }
+
+    @Synchronized fun clearFrame(message: String) { frame = null; touch = null; area = null; dragStart = null; statusText = message; postInvalidate() }
 
     private fun rerender() { frame?.let { render(it) }; postInvalidate() }
 
@@ -99,8 +102,11 @@ class ThermalView(context: Context) : View(context) {
             bitmap = Bitmap.createBitmap(dw, dh, Bitmap.Config.ARGB_8888); pixels = IntArray(dw * dh)
         }
         val pal = Palettes.tables[palette]
-        val lo = f.rawMin; val span = (f.rawMax - f.rawMin).coerceAtLeast(1)
-        for (i in 0 until w * h) pixels[map[i]] = pal[((f.raw[i] - lo) * 255) / span]
+        val lo = f.tMin.toDouble(); val span = f.tMax.toDouble() - lo
+        for (i in 0 until w * h) {
+            val color = if (span > 0) ((f.lut[f.raw[i]] - lo) * 255 / span).toInt().coerceIn(0, 255) else 0
+            pixels[map[i]] = pal[color]
+        }
         bitmap!!.setPixels(pixels, 0, dw, 0, 0, dw, dh)
     }
 
@@ -142,7 +148,7 @@ class ThermalView(context: Context) : View(context) {
     @Synchronized override fun onDraw(c: Canvas) {
         drawContent(c, width, height, 1f, showStatus = false)
         dst.set(dd)
-        onFrameDrawn?.invoke()
+        if (frame != null) onFrameDrawn?.invoke()
     }
 
     /** Rysuje caly obraz na dowolnym plotnie (ekran, film, zrzut). [k] skaluje napisy. */

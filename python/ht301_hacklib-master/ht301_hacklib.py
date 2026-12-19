@@ -142,10 +142,14 @@ class Camera:
         user_raw01 = read_u16(self.frame_raw_u16, self.fourLinePara + 14)
         user_raw02 = read_u16(self.frame_raw_u16, self.fourLinePara + 15)
         
+        if not all(math.isfinite(float(v)) for v in (floatShutTemper, floatCoreTemper, cal_00, self.cal_01, cal_02, cal_03, cal_04, cal_05, correction, Refltmp, Airtmp, humi, emiss, fpatmp_)) or abs(self.cal_01) <= 1e-12 or not 0 < emiss <= 1 or not 0 <= humi <= 1 or min(floatShutTemper, floatCoreTemper, Refltmp, Airtmp) <= -self.ZEROC:
+            raise ValueError("Invalid thermal calibration or environmental metadata")
         distance_adjusted = (20.0 if distance >= 20.0 else distance) * self.distance_multiplier
         atm = self.atmt(humi, Airtmp, distance_adjusted)
         self.numerator_sub = (1.0 - emiss) * atm * math.pow(Refltmp + self.ZEROC, 4) + (1.0 - atm) * math.pow(Airtmp + self.ZEROC, 4)
         self.denominator = emiss * atm
+        if not math.isfinite(self.denominator) or self.denominator <= 0 or not math.isfinite(self.numerator_sub):
+            raise ValueError("Invalid atmospheric model")
         
         ts = floatShutTemper + self.offset_temp_shutter
         tfpa = fpatmp_ + self.offset_temp_fpa
@@ -206,7 +210,11 @@ class Camera:
     # read raw data from cam, seperate visible frame from metadata
     def read(self) -> Tuple[bool, np.ndarray]:
         ret, frame_raw = self.cap.read()
+        if not ret or frame_raw is None:
+            return False, None
         self.frame_raw_u16: np.ndarray = frame_raw.view(np.uint16).ravel()
+        if self.frame_raw_u16.size != self.width * (self.height + ROWS_SPECIAL_DATA):
+            raise ValueError("Invalid raw frame length")
         frame_visible = self.frame_raw_u16[:self.fourLinePara].copy().reshape(self.height, self.width)
         return ret, frame_visible
 
@@ -351,7 +359,6 @@ class Camera:
     def get_temp_table(self, correction, Airtmp, table_offset, distance_adjusted):
         ''' x: uint16 '''
         n = np.sqrt(np.abs(((np.arange(16384, dtype=np.float32) - table_offset) * self.cal_d + self.cal_c) / self.cal_01 + self.cal_b))
-        n[np.isnan(n)] = 0.0        
         wtot = np.power(n - self.cal_a + self.ZEROC, 4)
         ttot = np.power((wtot - self.numerator_sub) / self.denominator, 0.25) - self.ZEROC
         temperatureTable = ttot + (distance_adjusted * 0.85 - 1.125) * (ttot - Airtmp) / 100.0 + correction
