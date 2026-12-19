@@ -19,10 +19,11 @@ for _p in (os.path.join(HERE, "ht301_hacklib-master"), os.path.join(HERE, "..", 
 import numpy as np
 import cv2
 import ht301_hacklib
+from thermal_validation import checked_temperatures, palette_values
 from PySide6 import QtCore, QtGui, QtWidgets
 
 APP_NAME = "Termo S0-40"
-VERSION = "0.5"
+VERSION = "0.6"
 ROWS_META = 4
 # rozmiar ramki (szer, wys z liniami danych) -> rozmiary, dla których ht301_hacklib ma parametry
 FRAME_SIZES = {(240, 184), (256, 196), (384, 292), (640, 516)}
@@ -58,6 +59,7 @@ TR = {
     "searching": ("Szukam kamery termowizyjnej…", "Searching for a thermal camera…", "正在搜索热像仪…"),
     "no_camera": ("Brak kamery – podłącz kamerę termowizyjną do USB", "No camera – connect a thermal camera to USB",
                   "未检测到相机 – 请将热像仪连接到 USB"),
+    "invalid_frame": ("Nieprawidłowa klatka – pomiar niedostępny", "Invalid frame – measurement unavailable", "无效帧 – 测量不可用"),
     "waiting": ("Czekam na obraz…", "Waiting for the image…", "等待图像…"),
     "experimental": ("{}: obsługa eksperymentalna – sprawdź temperatury i zgłoś wynik na GitHubie",
                      "{}: experimental support – check the temperatures and report the result on GitHub",
@@ -188,7 +190,7 @@ class CameraWorker(QtCore.QThread):
                 continue
             match = [n for n in known if KNOWN[n][:2] == (w, h)]
             self.model = match[0] if match else f"kamera {w}x{h - ROWS_META}"
-            self.verified = bool(match) and KNOWN[match[0]][2]
+            self.verified = len(names) == 1 and len(match) == 1 and KNOWN[match[0]][2]
             self.log.emit(f"wybrano kamerę {idx}: {self.model} ({'sprawdzona' if self.verified else 'eksperymentalna'})")
             self.cam = cam
             self.emissivity_sent = False
@@ -224,6 +226,7 @@ class CameraWorker(QtCore.QThread):
 
     def run(self):
         fails = 0
+        invalid = False
         while self.running:
             if self.cam is None:
                 self.status.emit("searching")
@@ -243,6 +246,8 @@ class CameraWorker(QtCore.QThread):
                 fails = 0
             except Exception as e:
                 fails += 1
+                if fails == 1:
+                    self.status.emit("invalid_frame")
                 if fails > 10:
                     self.log.emit(f"kamera przestała odpowiadać ({e}) - szukam ponownie")
                     self._release()
@@ -255,15 +260,19 @@ class CameraWorker(QtCore.QThread):
             raw = raw & 0x3FFF
             try:
                 info, lut = self.cam.info()
+                T = checked_temperatures(raw, lut, self.cam.width, self.cam.height)
             except Exception as e:
-                self.log.emit(f"info: {e}")
+                if not invalid:
+                    self.log.emit(f"info: {e}")
+                    self.status.emit("invalid_frame")
+                invalid = True
                 continue
+            invalid = False
             if not self.emissivity_sent:
                 self.emissivity_sent = True
                 if abs(float(info["emissivity"]) - self.emissivity) > 0.004:
                     self.log.emit(f"emisyjność w kamerze {float(info['emissivity']):.3f} -> {self.emissivity:.2f}")
                     self.cam.set_emissivity(self.emissivity)
-            T = lut[raw].astype(np.float32)
             self.frame.emit({"raw": raw, "T": T, "info": info, "source": self.cam.frame_raw_u16.copy(),
                              "w": self.cam.width, "h": self.cam.height, "model": self.model,
                              "verified": self.verified})
@@ -294,12 +303,13 @@ class ThermalView(QtWidgets.QWidget):
         return np.rot90(d["T"], k), np.rot90(d["raw"], k)
 
     def set_frame(self, d):
+        if self.data is not None and self.data["T"].shape != d["T"].shape:
+            self.area = self.hover = self.drag = None
         self.data = d
         self.update()
 
-    def _image(self, raw):
-        lo, hi = int(raw.min()), int(raw.max())
-        n8 = ((raw.astype(np.int32) - lo) * 255 // max(hi - lo, 1)).astype(np.uint8)
+    def _image(self, T):
+        n8 = palette_values(T)
         rgb = cv2.cvtColor(cv2.applyColorMap(n8, PALETTES[self.palette][1]), cv2.COLOR_BGR2RGB)
         rgb = np.ascontiguousarray(rgb)
         return QtGui.QImage(rgb.data, rgb.shape[1], rgb.shape[0], rgb.strides[0], QtGui.QImage.Format_RGB888).copy()
@@ -362,7 +372,7 @@ class ThermalView(QtWidgets.QWidget):
         aw, ah = W - bar_w, H - status_h
         s = min(aw / w, ah / h)
         dst = QtCore.QRectF((aw - w * s) / 2, (ah - h * s) / 2, w * s, h * s)
-        p.drawImage(dst, self._image(raw))
+        p.drawImage(dst, self._image(T))
 
         def scr(x, y, c=0.5):
             return QtCore.QPointF(dst.left() + (x + c) * dst.width() / w, dst.top() + (y + c) * dst.height() / h)
@@ -572,6 +582,10 @@ class MainWindow(QtWidgets.QMainWindow):
         self.last_status_key = key
         s = t(key)
         self.status.setText(s)
+        if key in ("searching", "no_camera", "invalid_frame"):
+            if self.writer is not None:
+                self.toggle_rec()
+            self.view.data = self.view.area = self.view.hover = self.view.drag = None
         if self.view.data is None:
             self.view.status_text = s
             self.view.update()

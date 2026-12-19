@@ -81,7 +81,7 @@ Ta sama obsługa na komputerze – bez oprogramowania producenta i bez instalowa
 1. Pobierz **`TermoS040-x.y-windows.zip`** z [najnowszego wydania](https://github.com/jkusa87-art/termo-s0-40/releases/latest) (sekcja **Assets**).
 2. Rozpakuj (np. do `Dokumenty\TermoS040`) i uruchom **`TermoS040.exe`**.
 3. Przy pierwszym uruchomieniu Windows może pokazać „System Windows ochronił ten komputer” – program nie ma
-   płatnego certyfikatu wydawcy. Kliknij **Więcej informacji → Uruchom mimo to**.
+   certyfikatu Authenticode. Nie wyłączaj ochrony systemu. Porównaj SHA-256 pliku z oficjalnym wydaniem; jeśli nie możesz potwierdzić jego pochodzenia, nie uruchamiaj go.
 4. Podłącz kamerę do USB – program sam ją znajdzie (nawet gdy laptop ma własne kamery).
 
 Funkcje jak na telefonie: temperatury min/max/środek, **temperatura pod kursorem myszy**, obszar (przeciągnij myszą),
@@ -186,7 +186,7 @@ on a **Google Pixel 9a with Android 16** ("UnknowDevice"), and the older 32-bit 
 - **Cameras (v0.4+):** S0-40 verified; experimental support for other Xtherm-family cameras listed by the
   official app (T2, T2L-A4L, T3C, T2-Search, Xtherm-T3S 384×288) – untested, please report results in *Issues*.
   Not supported: InfiRay Tiny1-C/P2/X2, HikMicro.
-- **Windows:** unzip `TermoS040-…-windows.zip`, run `TermoS040.exe` (SmartScreen: *More info → Run anyway*).
+- **Windows:** unzip `TermoS040-…-windows.zip`, run `TermoS040.exe` (verify the SHA-256 checksum and do not disable Windows security).
   Same features plus temperature under the mouse cursor; no Python needed. Tested on Windows 11.
 - **Languages:** Polish, English, Chinese (simplified) – small flags in the bottom-right corner of both apps.
 - **Features:** live 25 fps image, min/max/centre/touch temperature, area measurement, 90° rotation,
@@ -197,3 +197,10 @@ on a **Google Pixel 9a with Android 16** ("UnknowDevice"), and the older 32-bit 
   usbfs ioctls (no libusb/libuvc, no root); everything else is Kotlin. Temperature formula ported from
   [stawel/ht301_hacklib](https://github.com/stawel/ht301_hacklib).
 - **License:** GPL-3.0.
+
+## Wydania 0.6 i kontrola pomiarów
+
+- Nieprawidłowe klatki są odrzucane zamiast wyświetlać zastępcze zero. Paleta odpowiada rzeczywistym temperaturom.
+- Testy syntetyczne nie zastępują kalibracji sprzętowej. Nie używaj aplikacji do decyzji medycznych ani zastosowań krytycznych dla bezpieczeństwa.
+- GitHub Actions buduje obie platformy. Do publikacji potrzebny jest **dotychczasowy klucz Termo**, a nie klucz innych aplikacji Paker. W ustawieniach Actions użyj sekretów TERMO_KEYSTORE_BASE64, TERMO_KEYSTORE_PASSWORD, opcjonalnie TERMO_KEY_ALIAS i TERMO_KEY_PASSWORD. Nie umieszczaj kluczy w repozytorium. Certyfikat jest porównywany z APK v0.5; brak zgodności blokuje publikację.
+- Niepodpisany testowy APK nie służy do aktualizacji wersji produkcyjnej.

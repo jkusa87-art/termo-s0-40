@@ -62,6 +62,7 @@ object I18n {
         "no_cam_perm" to arrayOf("Bez uprawnienia „Aparat” Android nie da dostępu do kamery USB (UVC)",
             "Without the Camera permission Android does not allow access to the USB camera (UVC)",
             "没有“相机”权限，Android 不允许访问 USB 相机（UVC）"),
+        "invalid_frame" to arrayOf("Nieprawidłowy pomiar – brak wiarygodnej klatki", "Invalid measurement – no valid frame", "测量无效 – 无有效帧"),
         "stream_fail" to arrayOf("Błąd uruchomienia obrazu – patrz Log", "Could not start the video – see Log", "无法启动图像 – 请查看日志"),
         "experimental" to arrayOf("%s: obsługa eksperymentalna – sprawdź temperatury i zgłoś wynik na GitHubie",
             "%s: experimental support – check the temperatures and report the result on GitHub",
