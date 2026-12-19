@@ -1,0 +1,116 @@
+name: Test and release
+on:
+  pull_request:
+  push:
+    branches: [main, 'wydaj-v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    outputs:
+      signed: ${{ steps.signing.outputs.verified }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.0.12077973' 'cmake;3.22.1'
+      - name: Configure existing Termo signing key
+        env:
+          KEYSTORE: ${{ secrets.TERMO_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.TERMO_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.TERMO_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.TERMO_KEY_PASSWORD }}
+        run: |
+          set -eu
+          if [ -n "$KEYSTORE" ] && [ -n "$STORE_PASSWORD" ]; then
+            umask 077
+            printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/termo.jks"
+            printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$RUNNER_TEMP/termo.jks" "$STORE_PASSWORD" "${KEY_ALIAS:-termo}" "${KEY_PASSWORD:-$STORE_PASSWORD}" > android/keystore.properties
+          else
+            echo 'Dedicated Termo signing key unavailable; building debug only.'
+          fi
+      - working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest assembleDebug
+          if [ -f keystore.properties ]; then ./gradlew assembleRelease; fi
+      - name: Compare release signing certificate
+        id: signing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          if [ ! -f android/keystore.properties ]; then
+            echo 'verified=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          mkdir previous dist
+          gh release download --repo "$GITHUB_REPOSITORY" v0.5 --pattern 'TermoS040-*.apk' --dir previous
+          signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          old=$("$signer" verify --print-certs previous/*.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          new=$("$signer" verify --print-certs android/app/build/outputs/apk/release/app-release.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          test -n "$old" && test "$old" = "$new"
+          cp android/app/build/outputs/apk/release/app-release.apk dist/TermoS040-0.6.apk
+          echo 'verified=true' >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-test
+          path: android/app/build/outputs/apk/debug/*.apk
+      - uses: actions/upload-artifact@v4
+        if: steps.signing.outputs.verified == 'true'
+        with:
+          name: android-release
+          path: dist/*.apk
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - working-directory: windows
+        run: |
+          python -m pip install -r requirements-build.txt
+          python -m unittest discover -s tests
+          python -m py_compile termo_app.py thermal_validation.py ../python/ht301_hacklib-master/ht301_hacklib.py
+          python -m PyInstaller --noconfirm --clean --windowed --onedir --name TermoS040 --icon termo.ico --add-data "termo.ico;." --paths "../python/ht301_hacklib-master" termo_app.py
+          Compress-Archive -Path dist/TermoS040 -DestinationPath dist/TermoS040-0.6-windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: windows/dist/*.zip
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref_name, 'wydaj-v')
+    needs: [android, windows]
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require compatible Android signing key
+        env:
+          VERIFIED: ${{ needs.android.outputs.signed }}
+        run: test "$VERIFIED" = true
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-release
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-release
+          path: dist
+      - name: Publish both platforms together
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          test "$GITHUB_REF_NAME" = wydaj-v0.6
+          test -f dist/TermoS040-0.6.apk
+          test -f dist/TermoS040-0.6-windows.zip
+          (cd dist && sha256sum *.apk *.zip > SHA256SUMS.txt)
+          gh release create v0.6 dist/* --target "$GITHUB_SHA" --title "Termo S0-40 0.6" --notes "Validation of thermal frames, correct temperature palette and automated build with signing verification." --latest

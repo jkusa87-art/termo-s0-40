@@ -1,4 +1,4 @@
-﻿import java.util.Properties
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -11,13 +11,14 @@ val ks = Properties().apply { if (ksFile.exists()) ksFile.inputStream().use { lo
 android {
     namespace = "pl.termo.s040"
     compileSdk = 36
+    ndkVersion = "27.0.12077973"
 
     defaultConfig {
         applicationId = "pl.termo.s040"
         minSdk = 31
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.5"
+        versionCode = 6
+        versionName = "0.6"
         ndk { abiFilters += "arm64-v8a" }
     }
 
@@ -55,3 +56,5 @@ android {
         }
     }
 }
+
+ dependencies { testImplementation("junit:junit:4.13.2") }

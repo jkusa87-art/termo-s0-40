@@ -17,10 +17,11 @@ class ThermalFrame(
     val emissivity: Float, val distance: Int, val tAir: Float, val tRefl: Float,
     val rawMin: Int, val rawMax: Int, val idxMin: Int, val idxMax: Int,
     val source: ShortArray,      // cala surowa klatka z metadanymi (256*196 uint16), do zapisu
+    val correctionM: Double, val correctionB: Double,
 ) {
     fun tempAt(x: Int, y: Int): Float = lut[raw[y * width + x]]
-    val tMin get() = lut[rawMin]
-    val tMax get() = lut[rawMax]
+    val tMin get() = lut[raw[idxMin]]
+    val tMax get() = lut[raw[idxMax]]
     val tCenter get() = tempAt(width / 2, height / 2)
     fun mean(): Float { var s = 0.0; for (v in raw) s += lut[v]; return (s / raw.size).toFloat() }
 }
@@ -40,11 +41,16 @@ object ThermalMath {
         else -> throw IllegalArgumentException("nieobslugiwana szerokosc matrycy: $width")
     }
 
-    var correctionM = 1.0   // zakres wysoki: 1.17
-    var correctionB = 0.0   // zakres wysoki: -40.9
+    @Volatile private var rangeCorrection = 1.0 to 0.0
+    fun setHighRange(high: Boolean) { rangeCorrection = if (high) 1.17 to -40.9 else 1.0 to 0.0 }
+    val correctionM get() = rangeCorrection.first
+    val correctionB get() = rangeCorrection.second
 
     fun decode(u16: ShortArray, width: Int, height: Int): ThermalFrame {
         val p = params(width)
+        require(mapOf(240 to 180, 256 to 192, 384 to 288, 640 to 512)[width] == height) { "Unsupported frame dimensions" }
+        require(u16.size == width * (height + 4)) { "Incomplete or oversized frame" }
+        val (m, b) = rangeCorrection
         val n = width * height                    // fourLinePara
         val amountPixels = width * p.amountMul
         val userArea = amountPixels + 127
@@ -70,10 +76,13 @@ object ThermalMath {
         val fpaTmp = u(n + 1)
         val tfpa = 20.0 - (fpaTmp - p.fpaOff) / p.fpaDiv
 
+        require(listOf(cal00, cal01, cal02, cal03, cal04, cal05, shut, core, tfpa).all { it.isFinite() } && abs(cal01) > 1e-12 && shut > -ZEROC && core > -ZEROC) { "Invalid sensor calibration" }
+        require(listOf(correction, refl, air, humi, emiss).all { it.isFinite() } && emiss > 0f && emiss <= 1f && humi in 0f..1f && refl > -ZEROC && air > -ZEROC) { "Invalid environmental metadata" }
         val d = (if (distance >= 20) 20.0 else distance.toDouble())
         val atm = atmt(humi.toDouble(), air.toDouble(), d)
         val numSub = (1.0 - emiss) * atm * (refl + ZEROC).pow(4) + (1.0 - atm) * (air + ZEROC).pow(4)
         val den = emiss * atm
+        require(den.isFinite() && den > 0 && numSub.isFinite()) { "Invalid atmospheric model" }
 
         val calA = cal02 / (cal01 + cal01)
         val calB = cal02 * cal02 / (cal01 * cal01 * 4.0)
@@ -84,23 +93,27 @@ object ThermalMath {
 
         val lut = FloatArray(16384)
         for (i in 0 until 16384) {
-            var nn = sqrt(abs(((i - tableOffset) * calD + calC) / cal01 + calB))
-            if (nn.isNaN()) nn = 0.0
+            val nn = sqrt(abs(((i - tableOffset) * calD + calC) / cal01 + calB))
             val wtot = (nn - calA + ZEROC).pow(4)
             val ttot = ((wtot - numSub) / den).pow(0.25) - ZEROC
             val t = ttot + (d * 0.85 - 1.125) * (ttot - air) / 100.0 + correction
-            lut[i] = (correctionM * t + correctionB).toFloat()
+            lut[i] = (m * t + b).toFloat()
         }
 
         val raw = IntArray(n)
         var mn = Int.MAX_VALUE; var mx = -1; var iMn = 0; var iMx = 0
+        var minTemp = Float.POSITIVE_INFINITY; var maxTemp = Float.NEGATIVE_INFINITY
         for (i in 0 until n) {
             val v = u(i) and 0x3FFF
             raw[i] = v
-            if (v < mn) { mn = v; iMn = i }
-            if (v > mx) { mx = v; iMx = i }
+            if (v < mn) mn = v
+            if (v > mx) mx = v
+            val t = lut[v]
+            require(t.isFinite()) { "Invalid temperature at measured pixel" }
+            if (t < minTemp) { minTemp = t; iMn = i }
+            if (t > maxTemp) { maxTemp = t; iMx = i }
         }
-        return ThermalFrame(width, height, raw, lut, shut, core, tfpa, emiss, distance, air, refl, mn, mx, iMn, iMx, u16.copyOf())
+        return ThermalFrame(width, height, raw, lut, shut, core, tfpa, emiss, distance, air, refl, mn, mx, iMn, iMx, u16.copyOf(), m, b)
     }
 
     private fun wvc(h: Double, t: Double) =
