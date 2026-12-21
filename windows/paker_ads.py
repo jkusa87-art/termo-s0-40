@@ -1,4 +1,4 @@
-"""Native Qt port of Paker's common banner contract (GPL-3.0, © 2026 jkusa87-art).
+"""Native Qt port of Paker's common banner contract (GPL-3.0, © 2026 PakerSoft (pakersoft.com)).
 Only the public catalog and its graphics are fetched; no camera data is transmitted.
 """
 import json

@@ -262,7 +262,7 @@ class MainActivity : Activity() {
     private fun settings() = dialog().setTitle(I18n.t("settings")).setItems(arrayOf(I18n.t("language"), I18n.t("theme"), I18n.t("page"), I18n.t("about"))) { _, i ->
         when (i) {
             0 -> chooseLanguage(); 1 -> chooseTheme(); 2 -> page()
-            3 -> dialog().setTitle(I18n.APP_NAME).setMessage("v" + packageManager.getPackageInfo(packageName, 0).versionName + "\nPaker · jkusa87-art · GPL-3.0\nhttps://github.com/jkusa87-art/termo-s0-40").setPositiveButton("OK", null).show()
+            3 -> dialog().setTitle(I18n.APP_NAME).setMessage("v" + packageManager.getPackageInfo(packageName, 0).versionName + "\nPaker · pakersoft.com · GPL-3.0\nhttps://github.com/jkusa87-art/termo-s0-40").setPositiveButton("OK", null).show()
         }
     }.setNegativeButton(I18n.t("cancel"), null).show()
 

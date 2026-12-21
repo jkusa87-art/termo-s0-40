@@ -594,7 +594,7 @@ class MainWindow(QtWidgets.QMainWindow):
     def choose_settings(self):
         self._menu(self.settings_button, [(t("language"), self.choose_language), (t("theme"), self.choose_theme),
                                          (t("page"), lambda: QtGui.QDesktopServices.openUrl(QtCore.QUrl(PAGE))),
-                                         (t("about"), lambda: QtWidgets.QMessageBox.about(self, APP_NAME, f"{APP_NAME} {VERSION}\nPaker · jkusa87-art · GPL-3.0\nhttps://github.com/jkusa87-art/termo-s0-40"))])
+                                         (t("about"), lambda: QtWidgets.QMessageBox.about(self, APP_NAME, f"{APP_NAME} {VERSION}\nPaker · pakersoft.com · GPL-3.0\nhttps://github.com/jkusa87-art/termo-s0-40"))])
 
     def set_language(self, code):
         global LANG
