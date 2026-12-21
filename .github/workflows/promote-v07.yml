@@ -1,0 +1,187 @@
+name: Promote verified Termo 0.7 once
+on:
+  push:
+    branches: ['promuj-v0.7']
+permissions:
+  contents: read
+  actions: read
+env:
+  CANDIDATE_SHA: 703e9764cb563b61d82cbecbb260c72a9b5ce569
+  CANDIDATE_RUN: '50914509259'
+jobs:
+  verify-candidate:
+    if: github.repository == 'jkusa87-art/termo-s0-40' && github.ref_name == 'promuj-v0.7'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    outputs:
+      release_id: ${{ steps.draft.outputs.release_id }}
+      asset_digest: ${{ steps.draft.outputs.asset_digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+      - name: Require this exact completed signed release workflow and draft
+        id: draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          gh api "/repos/$repo/actions/runs/$CANDIDATE_RUN" > run.json
+          jq -e --arg sha "$CANDIDATE_SHA" '.head_sha == $sha and .head_branch == "wydaj-v0.7" and .status == "completed" and .conclusion == "success"' run.json >/dev/null
+          gh api "/repos/$repo/actions/runs/$CANDIDATE_RUN/jobs" > jobs.json
+          jq -e '(.jobs | map(select(.conclusion == "success").name) | sort) == ["android","android-coexist","android-no-camera-ui","publish","windows"]' jobs.json >/dev/null
+          test "$(gh api "/repos/$repo/git/ref/heads/wydaj-v0.7" --jq .object.sha)" = "$CANDIDATE_SHA"
+          test "$(gh api "/repos/$repo/releases/latest" --jq .tag_name)" = v0.5
+          gh api "/repos/$repo/releases?per_page=100" --jq '[.[] | select(.tag_name == "v0.7")]' > drafts.json
+          jq -e --arg sha "$CANDIDATE_SHA" 'length == 1 and (.[0] | .draft == true and .prerelease == false and .target_commitish == $sha and (.assets | map(.name) | sort) == ["SHA256SUMS.txt","TermoS040-0.7-windows.zip","TermoS040-Paker-0.7.apk"] and all(.assets[]; .state == "uploaded" and .size > 0))' drafts.json >/dev/null
+          release_id=$(jq -r '.[0].id' drafts.json)
+          jq -cS '.[0].assets | sort_by(.name) | map({name,id,size,state,digest})' drafts.json > asset-manifest.json
+          echo "release_id=$release_id" >> "$GITHUB_OUTPUT"
+          echo "asset_digest=$(sha256sum asset-manifest.json | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
+          mkdir draft previous
+          while IFS=$'\t' read -r name id size; do
+            gh api -H 'Accept: application/octet-stream' "/repos/$repo/releases/assets/$id" > "draft/$name"
+            test "$(wc -c < "draft/$name")" = "$size"
+          done < <(jq -r '.[0].assets[] | [.name, .id, .size] | @tsv' drafts.json)
+          python3 - <<'PY'
+          import hashlib, pathlib, re, zipfile
+          root = pathlib.Path('draft')
+          checks = (root/'SHA256SUMS.txt').read_text('ascii').splitlines()
+          expected = {'TermoS040-Paker-0.7.apk','TermoS040-0.7-windows.zip'}
+          assert len(checks) == 2
+          for line in checks:
+              digest, name = re.fullmatch(r'([a-f0-9]{64}) [ *](.+)', line).groups()
+              assert name in expected
+              expected.remove(name)
+              assert hashlib.file_digest((root/name).open('rb'), 'sha256').hexdigest() == digest
+          assert not expected
+          with zipfile.ZipFile(root/'TermoS040-0.7-windows.zip') as archive:
+              names = archive.namelist()
+              assert archive.testzip() is None
+              assert any(x.endswith('/TermoS040.exe') for x in names)
+              assert all(not pathlib.PurePosixPath(x).is_absolute() and '..' not in pathlib.PurePosixPath(x).parts for x in names)
+          print("Complete draft assets verified against SHA256SUMS.txt and valid Windows ZIP.")
+          PY
+          gh release download --repo "$repo" v0.5 --pattern 'TermoS040-0.5.apk' --dir previous
+      - name: Verify actual draft APK and public production references
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sdk=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -1)
+          "$sdk" 'build-tools;36.0.0'
+          mkdir reference
+          gh release download --repo jkusa87-art/QR-by-Paker v1.1.12 --pattern QR-Android.apk --dir reference
+          bash scripts/verify_migration_apks.sh previous/TermoS040-0.5.apk reference/QR-Android.apk draft/TermoS040-Paker-0.7.apk
+      - name: Verify pre-migration live catalog (cached clients remain fail-closed)
+        run: |
+          curl -fsSL --retry 4 --max-time 40 https://pakersoft.com/apps.json > catalog.json
+          jq -e '(.apps[] | select(.id == "termo-s0-40")) | .repo == "jkusa87-art/termo-s0-40" and .android.package == "pl.termo.s040" and .android.asset == "TermoS040-{version}.apk" and .downloads.windows == "TermoS040-{version}-windows.zip"' catalog.json >/dev/null
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-draft
+          path: |
+            draft
+            previous
+  windows-package:
+    needs: verify-candidate
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-draft
+          path: verified
+      - name: Start exact packaged executable without hardware
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Expand-Archive -Path verified/draft/TermoS040-0.7-windows.zip -DestinationPath unpacked
+          $exe = Get-ChildItem unpacked -Filter TermoS040.exe -Recurse | Select-Object -First 1
+          if (-not $exe) { throw 'Packaged executable missing' }
+          $process = Start-Process -FilePath $exe.FullName -ArgumentList '--no-camera' -PassThru
+          try {
+            $deadline = (Get-Date).AddSeconds(40)
+            do {
+              Start-Sleep -Seconds 1
+              $process.Refresh()
+              if ($process.HasExited) { throw "Packaged process exited prematurely: $($process.ExitCode)" }
+              if ($process.MainWindowTitle -match 'Termo S0-40 by Paker 0\.7') { break }
+            } while ((Get-Date) -lt $deadline)
+            if ($process.MainWindowTitle -notmatch 'Termo S0-40 by Paker 0\.7') { throw 'Packaged GUI title not visible' }
+            if (-not $process.CloseMainWindow()) { throw 'Could not close actual GUI' }
+            if (-not $process.WaitForExit(15000)) { throw 'Packaged GUI did not exit' }
+            if ($process.ExitCode -ne 0) { throw "GUI exit code: $($process.ExitCode)" }
+            Write-Host "Packaged Termo 0.7 Windows executable started and exited without camera."
+          } finally {
+            if (-not $process.HasExited) { $process.Kill() }
+          }
+  android-coexist-draft:
+    needs: verify-candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-draft
+          path: verified
+      - run: |
+          sdk=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -1)
+          "$sdk" 'build-tools;36.0.0'
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Actual legacy and exact signed draft co-installation
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash scripts/test_android_coexist.sh verified/previous/TermoS040-0.5.apk verified/draft/TermoS040-Paker-0.7.apk
+  promote:
+    needs: [verify-candidate, windows-package, android-coexist-draft]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    if: github.repository == 'jkusa87-art/termo-s0-40' && github.ref_name == 'promuj-v0.7'
+    steps:
+      - name: Recheck exact draft and promote without modifying the assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ needs.verify-candidate.outputs.release_id }}
+          ASSET_DIGEST: ${{ needs.verify-candidate.outputs.asset_digest }}
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          test "$(gh api "/repos/$repo/releases/latest" --jq .tag_name)" = v0.5
+          test "$(gh api "/repos/$repo/git/ref/heads/wydaj-v0.7" --jq .object.sha)" = "$CANDIDATE_SHA"
+          gh api "/repos/$repo/releases/$RELEASE_ID" > release.json
+          jq -e --arg sha "$CANDIDATE_SHA" '.draft == true and .prerelease == false and .tag_name == "v0.7" and .target_commitish == $sha' release.json >/dev/null
+          jq -cS '.assets | sort_by(.name) | map({name,id,size,state,digest})' release.json > manifest.json
+          test "$(sha256sum manifest.json | cut -d ' ' -f1)" = "$ASSET_DIGEST"
+          cat > notes.txt <<'NOTES'
+          Termo S0-40 by Paker 0.7
+          
+          - Ujednolicony interfejs, 14 języków, trzy tryby motywu i stan braku kamery USB.
+          - Android 0.7 jest osobną instalacją (io.github.jkusa87art.termos040) podpisaną wspólnym produkcyjnym kluczem Paker, zweryfikowanym względem QR by Paker 1.1.12. To nie jest aktualizacja pl.termo.s040.
+          - Poprzednia aplikacja i jej ustawienia pozostają nienaruszone; ustawienia nie są kopiowane automatycznie. [Wydanie historyczne 0.5](https://github.com/jkusa87-art/termo-s0-40/releases/tag/v0.5) jest nadal dostępne.
+          - Rzeczywista równoległa instalacja obu podpisanych produkcyjnych APK na emulatorze API34, oddzielne UID i katalogi danych oraz start obu aplikacji przeszły.
+          - Przeszły testy jednostkowe, Windows bez kamery, Android UI na emulatorze bez kamery i uruchomienie pakietu Windows.
+          - Wydanie bez testu fizycznej kamery USB na życzenie właściciela; pomiary, kalibracja, nagrywanie i połączenie z rzeczywistym sprzętem wymagają dalszej weryfikacji. Nie przedstawiamy ich jako sprawdzonych sprzętowo.
+          - Pakiety i sumy SHA-256 zostały sprawdzone przed publikacją.
+          NOTES
+          gh release edit v0.7 --repo "$repo" --draft=false --prerelease=false --latest --notes-file notes.txt
+          gh api "/repos/$repo/releases/latest" > latest.json
+          jq -e --arg sha "$CANDIDATE_SHA" --arg id "$RELEASE_ID" '.tag_name == "v0.7" and .draft == false and .prerelease == false and .target_commitish == $sha and (.id | tostring) == $id' latest.json
+          test "$(gh api "/repos/$repo/git/ref/tags/v0.7" --jq .object.sha)" = "$CANDIDATE_SHA"
