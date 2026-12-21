@@ -147,13 +147,9 @@ cd android
 gradlew.bat assembleDebug
 ```
 
-Wersja do publikacji, podpisana własnym kluczem:
+Wersję produkcyjną buduje wyłącznie CI w istniejącym kanale Menedżera, z aktualnym wspólnym kluczem Paker i kontrolą certyfikatu. Nie generuj nowego klucza. Historyczny skrypt `utworz_klucz.bat` dotyczył dawnej tożsamości Termo – nie jest instrukcją podpisywania wersji 0.7 dla Paker.
 
-1. `utworz_klucz.bat` – jednorazowo tworzy klucz w folderze domowym (hasło wpisujesz sam),
-2. skopiuj `keystore.properties.przyklad` jako `keystore.properties` i wpisz hasło,
-3. `zbuduj_apk.bat` – gotowy plik w `android/wydanie/`.
-
-`keystore.properties` i plik klucza są w `.gitignore` – **nigdy ich nie publikuj**.
+Lokalne testy wykonuj przy pomocy `assembleDebug`; do dystrybucji nie używaj lokalnego debug APK. `keystore.properties` i pliki kluczy pozostają poza repozytorium – **nigdy ich nie publikuj**.
 
 ## Jak to działa (dla programistów)
 
@@ -222,7 +218,7 @@ on a **Google Pixel 9a with Android 16** ("UnknowDevice"), and the older 32-bit 
 - Przy braku ważnej klatki podgląd pokazuje wyraźny stan USB, a funkcje zależne od pomiaru lub obrazu są nieaktywne. Na Androidzie przycisk połączenia prowadzi do wymaganej zgody systemowej; diagnostyczny dziennik pozostaje dostępny lokalnie.
 - Nie zmieniono protokołu USB, algorytmu obliczania temperatur ani formatu zapisanych plików. Windows nadal używa dotychczasowej paczki ZIP. Android ma nową tożsamość opisaną powyżej; nie jest aktualizacją pakietu v0.5. Fizyczne połączenie USB i kalibracja nie były testowane w tym wydaniu.
 - Lokalne testy obliczeń Python; testy jednostkowe Android i testy rzeczywistych widżetów Qt w CI bez dostępu do kamery. Oddzielny przebieg emulatora Android 36 sprawdza widok bez kamery, przyciski, motywy, zmianę języka, orientację poziomą i zamykanie dialogu przez Wstecz. Nie są to testy sprzętowe. Teksty interfejsu i dialogów mają komplet 14 tłumaczeń, natomiast techniczne logi diagnostyczne i surowe komunikaty systemowe zachowują oryginalną treść. Tłumaczenia wymagają przeglądu językowego. Tryb poziomy Androida zachowany; orientację, powrót systemowy, pomiary, kalibrację, zapis plików, nagrywanie i zgodność aktualizacji trzeba sprawdzić na fizycznym urządzeniu przed wydaniem. Instalator NSIS nie dodany (dotychczasowy kontrakt ZIP).
-- Wydanie z gałęzi `wydaj-v0.7` może utworzyć wyłącznie draft po weryfikacji dedykowanego certyfikatu Termo. Promocja do wydania stabilnego jest oddzielną bramką po rzeczywistych testach.
+- Wydanie z gałęzi `wydaj-v0.7` może utworzyć wyłącznie draft po weryfikacji wspólnego certyfikatu Paker oraz odrębnej nowej tożsamości Android. Promocja do wydania stabilnego jest oddzielną bramką po rzeczywistych testach.
 
 Standard: https://github.com/jkusa87-art/jkusa87-art.github.io/blob/main/STANDARD.md
 
