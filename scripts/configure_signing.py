@@ -12,10 +12,15 @@ import subprocess
 # Reviewed digest of the sole production signer of the released v0.5 APK.
 # The workflow independently compares the old/new APK certificates after signing.
 STABLE_CERT_SHA256 = "cb649f6e1c8bfdcec6bfd9d893ef2563702230101debc2afe06c2ad94ce4b88e"
+# Production signer of QR by Paker 1.1.12; independently verified in CI.
+PAKER_CERT_SHA256 = "41cfeca5c189ed0f0ecea3f90f7b012234dab2f45ddd4f7878f026061ae8f03e"
 
 
-def select(env):
-    for family in ("TERMO", "ANDROID"):
+def select(env, profile="legacy"):
+    families = {"legacy": ("TERMO", "ANDROID"), "paker-migration": ("ANDROID",)}
+    if profile not in families:
+        raise ValueError("Unknown signing identity")
+    for family in families[profile]:
         values = {key: env.get(f"{family}_{key}", "") for key in
                   ("KEYSTORE_BASE64", "KEYSTORE_PASSWORD", "KEY_ALIAS", "KEY_PASSWORD")}
         if not any(values.values()):
@@ -55,7 +60,7 @@ def find_matching_alias(key_path, pwd, specified, key_pwd, expected):
         raise ValueError("Could not run private signing certificate lookup") from None
     errors = {
         2: "Keystore could not be opened; check original key file and store password",
-        3: "No private signing entry with the stable v0.5 certificate (or explicit alias mismatch)",
+        3: "No private signing entry with the required production certificate (or explicit alias mismatch)",
         4: "Multiple matching signing entries; specify the alias in the selected credential family",
         5: "Matching signing entry could not be unlocked; check key password in the selected family",
     }
@@ -70,8 +75,14 @@ def find_matching_alias(key_path, pwd, specified, key_pwd, expected):
         raise ValueError("Private signing certificate lookup returned an invalid alias") from None
 
 
-def configure(env, runner_dir, project_dir, expected=STABLE_CERT_SHA256):
-    chosen = select(env)
+def configure(env, runner_dir, project_dir, expected=None, profile="legacy"):
+    if profile not in ("legacy", "paker-migration"):
+        raise ValueError("Unknown signing identity")
+    if expected is None:
+        expected = STABLE_CERT_SHA256 if profile == "legacy" else PAKER_CERT_SHA256
+    if profile == "paker-migration" and expected == STABLE_CERT_SHA256:
+        raise ValueError("Migration profile cannot use the legacy certificate")
+    chosen = select(env, profile)
     if chosen is None:
         if env.get("REQUIRE_RELEASE_SIGNING") == "true":
             raise ValueError("No complete production signing credential family is configured for a release")
@@ -109,14 +120,16 @@ def configure(env, runner_dir, project_dir, expected=STABLE_CERT_SHA256):
 
 def main():
     try:
-        family = configure(os.environ, os.environ["RUNNER_TEMP"], "android")
+        family = configure(os.environ, os.environ["RUNNER_TEMP"], "android",
+                           profile=os.environ.get("SIGNING_PROFILE", "legacy"))
     except (ValueError, KeyError) as e:
         print(f"Signing configuration rejected: {e}", file=sys.stderr)
         return 1
-    print(f"Selected {family} signing credential family; matching stable certificate and unlocked private entry confirmed (APK certificate verification still required)." if family else
+    print(f"Selected {family} signing credential family; matching pinned production certificate and unlocked private entry confirmed (APK certificate verification still required)." if family else
           "No signing credentials configured; non-release debug build only.")
     return 0
 
 
 if __name__ == "__main__":
     sys.exit(main())
+
