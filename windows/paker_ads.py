@@ -1,0 +1,127 @@
+"""Native Qt port of Paker's common banner contract (GPL-3.0, © 2026 jkusa87-art).
+Only the public catalog and its graphics are fetched; no camera data is transmitted.
+"""
+import json
+from pathlib import Path
+from urllib.parse import urljoin, urlsplit
+from urllib.request import build_opener, HTTPRedirectHandler
+from PySide6 import QtCore, QtGui, QtWidgets
+
+SITE = "https://jkusa87-art.github.io/"
+ME = "termo-s0-40"
+HERE = Path(__file__).resolve().parent
+
+
+def safe(url):
+    try:
+        p = urlsplit(url)
+        return p.scheme == "https" and p.hostname == "jkusa87-art.github.io" and p.port in (None, 443) and p.username is None
+    except ValueError:
+        return False
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def download(url, limit):
+    if not safe(url):
+        raise ValueError("outside catalog origin")
+    with build_opener(NoRedirect()).open(url, timeout=4) as response:
+        data = response.read(limit + 1)
+        if len(data) > limit:
+            raise ValueError("catalog size limit exceeded")
+        return data
+
+
+def pick(data, turn):
+    choices = [x for x in data["banners"] if x.get("id") and x["id"] != ME
+               and "windows" in x.get("platforms", []) and safe(x.get("url", ""))]
+    return choices[turn % len(choices)] if choices else None
+
+
+class Fetch(QtCore.QThread):
+    result = QtCore.Signal(object, bytes)
+
+    def __init__(self, turn, fallback, parent):
+        super().__init__(parent)
+        self.turn, self.fallback = turn, fallback
+
+    def run(self):
+        item = self.fallback
+        try:
+            item = pick(json.loads(download(SITE + "banners.json", 250_000)), self.turn)
+        except Exception:
+            pass
+        image = b""
+        if item:
+            try:
+                url = urljoin(SITE, item.get("icon", ""))
+                if urlsplit(url).path.lower().endswith(".png"):
+                    image = download(url, 200_000)
+            except Exception:
+                pass
+        self.result.emit(item, image)
+
+
+class PakerBanner(QtWidgets.QWidget):
+    def __init__(self, settings, translate, parent=None, online=True):
+        super().__init__(parent)
+        self.translate = translate
+        self.lang = "en"
+        self.item = None
+        self.icon = QtGui.QPixmap()
+        self.setMinimumHeight(48)
+        layout = QtWidgets.QHBoxLayout(self)
+        layout.setContentsMargins(12, 4, 12, 4)
+        self.image = QtWidgets.QLabel()
+        self.image.setFixedSize(32, 32)
+        self.title = QtWidgets.QLabel()
+        self.title.setStyleSheet("font-weight: 600")
+        self.sub = QtWidgets.QLabel()
+        self.sub.setWordWrap(True)
+        self.open = QtWidgets.QPushButton()
+        self.open.clicked.connect(self.open_page)
+        for w, stretch in [(self.image, 0), (self.title, 0), (self.sub, 1), (self.open, 0)]:
+            layout.addWidget(w, stretch)
+        turn = int(settings.value("bannerTurn", 0))
+        settings.setValue("bannerTurn", turn + 1)
+        self.item = pick(json.loads((HERE / "banners.json").read_text(encoding="utf-8")), turn)
+        self.render()
+        self.fetch = None
+        if online:
+            self.fetch = Fetch(turn, self.item, self)
+            self.fetch.result.connect(self.received)
+            self.fetch.start()
+
+    def received(self, item, image):
+        self.item = item
+        self.icon.loadFromData(image)
+        self.render()
+
+    def render(self, language=None):
+        if language:
+            self.lang = language
+        self.setVisible(self.item is not None)
+        if not self.item:
+            return
+        def local(key):
+            d = self.item.get(key, {})
+            return d.get(self.lang) or d.get("en", "")
+        self.title.setText(local("titles"))
+        self.sub.setText(local("text"))
+        self.open.setText(self.translate("open") + " ↗")
+        self.image.setVisible(not self.icon.isNull())
+        if not self.icon.isNull():
+            self.image.setPixmap(self.icon.scaled(32, 32, QtCore.Qt.KeepAspectRatio, QtCore.Qt.SmoothTransformation))
+
+    def open_page(self):
+        if self.item:
+            url = self.item["url"].replace("#biurowe", "#biuro")
+            if safe(url):
+                QtGui.QDesktopServices.openUrl(QtCore.QUrl(url))
+
+    def shutdown(self):
+        if self.fetch and self.fetch.isRunning():
+            self.fetch.wait()
