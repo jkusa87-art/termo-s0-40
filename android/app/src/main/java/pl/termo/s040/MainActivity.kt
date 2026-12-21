@@ -109,7 +109,9 @@ class MainActivity : Activity() {
                     permissionPending = false
                     val ok = i.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
                     log("uprawnienie USB: $ok")
-                    if (ok && dev != null && active) start(dev) else setState("denied")
+                    if (ok && dev != null) {
+                        if (active) start(dev) else setState("waiting")
+                    } else setState("denied")
                 }
                 UsbManager.ACTION_USB_DEVICE_DETACHED -> if (dev != null && dev.deviceName == camera?.device?.deviceName) { log("kamera odlaczona"); stop() }
             }
@@ -147,15 +149,15 @@ class MainActivity : Activity() {
 
     // ---------------- UI ----------------
     private fun buildUi() {
-        view = ThermalView(this)
+        view = ThermalView(this).apply { tag = "thermalView" }
         view.onFrameDrawn = { if (recorder.active && view.current() != null) recordFrame() }
-        status = TextView(this).apply { textSize = 12f; setPadding(dp(12), dp(3), dp(12), dp(3)) }
+        status = TextView(this).apply { tag = "cameraStatus"; textSize = 12f; setPadding(dp(12), dp(3), dp(12), dp(3)) }
         logView = TextView(this).apply {
             setTextColor(Color.rgb(180, 255, 180)); textSize = 11f; setPadding(dp(12), dp(6), dp(12), dp(6))
             setBackgroundColor(Color.argb(230, 0, 0, 0)); visibility = View.GONE
         }
         fun btn(key: String, on: () -> Unit) = Button(this).apply {
-            isAllCaps = false; setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            tag = key; isAllCaps = false; setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             minimumHeight = dp(42); minHeight = dp(42); minWidth = 0; minimumWidth = 0
             setPadding(dp(7), dp(5), dp(7), dp(5))
             setOnClickListener { on() }; buttons += this to key
@@ -184,10 +186,10 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL; setPadding(dp(5), dp(5), dp(5), dp(5))
             addView(ScrollView(this@MainActivity).apply { isFillViewport = true; addView(controls) }, LinearLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         }
-        retry = Button(this).apply { isAllCaps = false; setOnClickListener { if (camera != null && !ready) stop(); findAndOpen(true) } }
+        retry = Button(this).apply { tag = "retry"; isAllCaps = false; setOnClickListener { if (camera != null && !ready) stop(); findAndOpen(true) } }
         emptyText = TextView(this).apply { textSize = 14f; gravity = Gravity.CENTER; setPadding(dp(14), 0, dp(14), 0) }
         empty = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; tag = "emptyState"
             val logo = ImageView(this@MainActivity).apply {
                 setImageResource(R.drawable.termo_logo)
                 try {
@@ -215,9 +217,9 @@ class MainActivity : Activity() {
             setPadding(0,0,0,0); isAllCaps = false; setTextSize(17f)
             setOnClickListener { action() }
         }
-        langButton = headerButton { chooseLanguage() }
-        themeButton = headerButton { chooseTheme() }
-        settingsButton = headerButton { settings() }
+        langButton = headerButton { chooseLanguage() }.apply { tag = "language" }
+        themeButton = headerButton { chooseTheme() }.apply { tag = "theme" }
+        settingsButton = headerButton { settings() }.apply { tag = "settings" }
         header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(5), dp(12), dp(5))
             addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.termo_logo) }, LinearLayout.LayoutParams(dp(32), dp(32)))
@@ -464,6 +466,7 @@ class MainActivity : Activity() {
 
     private fun toggleRange() {
         val cam = camera ?: return
+        if (view.current() == null) return
         val next = !highRange
         if (!cam.command(if (next) UvcCamera.CMD_RANGE_HIGH else UvcCamera.CMD_RANGE_NORMAL)) {
             toast(I18n.t("invalid_frame")); return

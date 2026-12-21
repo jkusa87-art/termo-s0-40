@@ -4,8 +4,8 @@ os.environ['QT_QPA_PLATFORM'] = 'offscreen'
 import unittest
 from types import SimpleNamespace
 from PySide6 import QtCore, QtWidgets
-from termo_app import MainWindow
-from termo_ui import LANGS, resolve
+from termo_app import MainWindow, TR
+from termo_ui import LANGS, UI, resolve
 from paker_ads import pick, safe, HERE
 import json
 import tempfile
@@ -54,4 +54,8 @@ class TestUi(unittest.TestCase):
         self.assertNotEqual(item['id'], 'termo-s0-40')
         self.assertEqual(len(item['titles']), 14)
         self.assertEqual(resolve(None, 'ja'), 'en')
+        self.assertTrue(set(TR).issubset(UI))
+        for row in UI.values():
+            self.assertEqual(set(row), set(LANGS))
+            self.assertTrue(all(row.values()))
         self.assertEqual(resolve('pl','de'), 'pl')
