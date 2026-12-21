@@ -45,6 +45,7 @@ class FlagView(context: Context, val lang: I18n.Lang) : View(context) {
                 p.strokeWidth = h * 0.2f; p.color = Color.rgb(200, 16, 46)
                 c.drawLine(w / 2, 0f, w / 2, h, p); c.drawLine(0f, h / 2, w, h / 2, p)
             }
+            else -> { p.color = Color.WHITE; p.textSize = h * 0.9f; c.drawText(lang.flag, 0f, h * 0.85f, p) }
         }
         c.restore()
         p.style = Paint.Style.STROKE; p.strokeWidth = if (selected2) 2 * dp else 1 * dp

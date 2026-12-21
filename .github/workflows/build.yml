@@ -59,7 +59,7 @@ jobs:
           old=$("$signer" verify --print-certs previous/*.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
           new=$("$signer" verify --print-certs android/app/build/outputs/apk/release/app-release.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
           test -n "$old" && test "$old" = "$new"
-          cp android/app/build/outputs/apk/release/app-release.apk dist/TermoS040-0.6.apk
+          cp android/app/build/outputs/apk/release/app-release.apk dist/TermoS040-0.7.apk
           echo 'verified=true' >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
@@ -82,8 +82,8 @@ jobs:
           python -m pip install -r requirements-build.txt
           python -m unittest discover -s tests
           python -m py_compile termo_app.py thermal_validation.py ../python/ht301_hacklib-master/ht301_hacklib.py
-          python -m PyInstaller --noconfirm --clean --windowed --onedir --name TermoS040 --icon termo.ico --add-data "termo.ico;." --paths "../python/ht301_hacklib-master" termo_app.py
-          Compress-Archive -Path dist/TermoS040 -DestinationPath dist/TermoS040-0.6-windows.zip
+          python -m PyInstaller --noconfirm --clean --windowed --onedir --name TermoS040 --icon termo.ico --add-data "termo.ico;." --add-data "termo_logo.png;." --add-data "termo_motion.webp;." --add-data "banners.json;." --paths "../python/ht301_hacklib-master" termo_app.py
+          Compress-Archive -Path dist/TermoS040 -DestinationPath dist/TermoS040-0.7-windows.zip
       - uses: actions/upload-artifact@v4
         with:
           name: windows-release
@@ -113,8 +113,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          test "$GITHUB_REF_NAME" = wydaj-v0.6
-          test -f dist/TermoS040-0.6.apk
-          test -f dist/TermoS040-0.6-windows.zip
+          test "$GITHUB_REF_NAME" = wydaj-v0.7
+          test -f dist/TermoS040-0.7.apk
+          test -f dist/TermoS040-0.7-windows.zip
           (cd dist && sha256sum *.apk *.zip > SHA256SUMS.txt)
-          gh release create v0.6 dist/* --target "$GITHUB_SHA" --title "Termo S0-40 0.6" --notes "Validation of thermal frames, correct temperature palette and automated build with signing verification." --latest
+          gh release create v0.7 dist/* --target "$GITHUB_SHA" --title "Termo S0-40 by Paker 0.7" --notes "Paker interface, language and theme settings, safe USB connection state. Requires physical-camera and update validation before promotion." --draft

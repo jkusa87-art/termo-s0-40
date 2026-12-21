@@ -11,6 +11,14 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.graphics.ImageDecoder
+import android.graphics.drawable.AnimatedImageDrawable
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.view.View
+import android.widget.ImageView
+import android.widget.ScrollView
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -58,7 +66,30 @@ class MainActivity : Activity() {
     private lateinit var btnArea: Button
     private lateinit var btnRec: Button
     private val buttons = mutableListOf<Pair<Button, String>>()   // przycisk -> klucz tłumaczenia
-    private val flags = mutableListOf<FlagView>()
+    private lateinit var root: LinearLayout
+    private lateinit var side: LinearLayout
+    private lateinit var header: LinearLayout
+    private lateinit var langButton: Button
+    private lateinit var themeButton: Button
+    private lateinit var settingsButton: Button
+    private lateinit var empty: LinearLayout
+    private lateinit var emptyText: TextView
+    private lateinit var retry: Button
+    private lateinit var banner: PakerAds
+    private var stateKey = "no_camera"
+    private var theme = "system"
+    private var active = false
+    private var cameraPermissionPending = false
+    private var ready = false
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+    private fun dark() = theme == "dark" || (theme == "system" && (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES)
+    private fun ink() = Color.parseColor(if (dark()) "#f1f5f9" else "#142333")
+    private fun surface() = Color.parseColor(if (dark()) "#253345" else "#ffffff")
+    private fun panel() = Color.parseColor(if (dark()) "#172231" else "#edf2f7")
+    private fun circle(color: Int, radius: Int = 18) = GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
+    private fun dialog() = AlertDialog.Builder(this, if (dark()) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
+    private fun page() { try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://jkusa87-art.github.io/?app=termo-s0-40#narzedzia"))) } catch (_: Exception) {} }
+
     private val logLines = ArrayDeque<String>()
 
     private var camera: UvcCamera? = null
@@ -78,7 +109,7 @@ class MainActivity : Activity() {
                     permissionPending = false
                     val ok = i.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
                     log("uprawnienie USB: $ok")
-                    if (ok && dev != null) start(dev)
+                    if (ok && dev != null && active) start(dev) else setState("denied")
                 }
                 UsbManager.ACTION_USB_DEVICE_DETACHED -> if (dev != null && dev.deviceName == camera?.device?.deviceName) { log("kamera odlaczona"); stop() }
             }
@@ -92,90 +123,116 @@ class MainActivity : Activity() {
         prefs = getSharedPreferences("termo", MODE_PRIVATE)
         emissivity = prefs.getFloat("emissivity", 0.98f)
         I18n.init(prefs)
+        theme = prefs.getString("theme", "system") ?: "system"
         recorder = Recorder(this, ::log)
         buildUi()
         view.palette = prefs.getInt("palette", 0).coerceIn(0, Palettes.tables.size - 1)
         view.rotation90 = prefs.getInt("rotation", 0)
+        applyTexts()
         val f = IntentFilter(ACTION_PERM).apply { addAction(UsbManager.ACTION_USB_DEVICE_DETACHED) }
         registerReceiver(receiver, f, RECEIVER_NOT_EXPORTED)
         log("Termo S0-40 ${packageManager.getPackageInfo(packageName, 0).versionName}")
     }
 
-    override fun onResume() { super.onResume(); if (camera == null) findAndOpen() }
-    override fun onNewIntent(i: Intent) { super.onNewIntent(i); if (camera == null) findAndOpen() }
-    override fun onPause() { super.onPause(); stopRecording(); stop() }
+    override fun onResume() { super.onResume(); active = true; if (camera == null && !cameraPermissionPending && stateKey != "denied") findAndOpen(false) }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); if (camera == null && active) findAndOpen(false) }
+    override fun onPause() { active = false; stopRecording(); stop(); super.onPause() }
     override fun onDestroy() { unregisterReceiver(receiver); super.onDestroy() }
+    override fun onConfigurationChanged(c: Configuration) {
+        super.onConfigurationChanged(c)
+        I18n.init(prefs)
+        applyTexts()
+        applyTheme()
+    }
 
     // ---------------- UI ----------------
     private fun buildUi() {
         view = ThermalView(this)
-        view.onFrameDrawn = { if (recorder.active) recordFrame() }
-        status = TextView(this).apply { setTextColor(Color.WHITE); textSize = 13f; setPadding(16, 4, 16, 4) }
+        view.onFrameDrawn = { if (recorder.active && view.current() != null) recordFrame() }
+        status = TextView(this).apply { textSize = 12f; setPadding(dp(12), dp(3), dp(12), dp(3)) }
         logView = TextView(this).apply {
-            setTextColor(Color.rgb(180, 255, 180)); textSize = 11f; setPadding(16, 8, 16, 8)
-            setBackgroundColor(Color.argb(140, 0, 0, 0))
+            setTextColor(Color.rgb(180, 255, 180)); textSize = 11f; setPadding(dp(12), dp(6), dp(12), dp(6))
+            setBackgroundColor(Color.argb(230, 0, 0, 0)); visibility = View.GONE
         }
-
-        val dp = resources.displayMetrics.density
         fun btn(key: String, on: () -> Unit) = Button(this).apply {
-            isAllCaps = false; setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            minHeight = 0; minimumHeight = 0; minWidth = 0; minimumWidth = 0
-            setPadding((8 * dp).toInt(), (10 * dp).toInt(), (8 * dp).toInt(), (10 * dp).toInt())
-            setOnClickListener { on() }
-            buttons += this to key
+            isAllCaps = false; setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            minimumHeight = dp(42); minHeight = dp(42); minWidth = 0; minimumWidth = 0
+            setPadding(dp(7), dp(5), dp(7), dp(5))
+            setOnClickListener { on() }; buttons += this to key
         }
         btnArea = btn("area") { toggleArea() }
         btnRec = btn("record") { toggleRecording() }
         val all = listOf(
-            btn("shutter") { camera?.command(UvcCamera.CMD_SHUTTER); toast(I18n.t("shutter_toast")) },
+            btn("shutter") { if (view.current() != null && camera?.command(UvcCamera.CMD_SHUTTER) == true) { setState("waiting"); toast(I18n.t("shutter_toast")) } },
             btn("rotate") { rotate() },
             btn("palette") { nextPalette() },
             btn("emissivity") { chooseEmissivity() },
             btnArea, btnRec,
             btn("snapshot") { saveSnapshot() },
             btn("range") { toggleRange() },
-            btn("log") { logView.visibility = if (logView.visibility == TextView.VISIBLE) TextView.GONE else TextView.VISIBLE },
+            btn("log") { logView.visibility = if (logView.visibility == View.VISIBLE) View.GONE else View.VISIBLE; applyTexts() },
         )
-        val grid = GridLayout(this).apply {
-            columnCount = 2
-            for (b in all) addView(b, GridLayout.LayoutParams(
-                GridLayout.spec(GridLayout.UNDEFINED), GridLayout.spec(GridLayout.UNDEFINED, 1f)).apply {
-                width = 0; setMargins((2 * dp).toInt(), (2 * dp).toInt(), (2 * dp).toInt(), (2 * dp).toInt())
+        val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            for (pair in all.chunked(2)) addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                for (b in pair) addView(b, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+                if (pair.size == 1) addView(View(this@MainActivity), LinearLayout.LayoutParams(0, 1, 1f))
             })
         }
-        val side = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL
-            addView(grid, LinearLayout.LayoutParams((250 * dp).toInt(), WRAP_CONTENT))
+        side = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(5), dp(5), dp(5), dp(5))
+            addView(ScrollView(this@MainActivity).apply { isFillViewport = true; addView(controls) }, LinearLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        }
+        retry = Button(this).apply { isAllCaps = false; setOnClickListener { if (camera != null && !ready) stop(); findAndOpen(true) } }
+        emptyText = TextView(this).apply { textSize = 14f; gravity = Gravity.CENTER; setPadding(dp(14), 0, dp(14), 0) }
+        empty = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            val logo = ImageView(this@MainActivity).apply {
+                setImageResource(R.drawable.termo_logo)
+                try {
+                    val motion = ImageDecoder.decodeDrawable(ImageDecoder.createSource(resources, R.drawable.termo_motion))
+                    setImageDrawable(motion)
+                    if (motion is AnimatedImageDrawable) { motion.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE; motion.start() }
+                } catch (_: Exception) {}
+            }
+            addView(logo, LinearLayout.LayoutParams(dp(54), dp(54)))
+            addView(emptyText, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            addView(retry, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         }
         val left = FrameLayout(this).apply {
             addView(view, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            addView(empty, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             addView(logView, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.TOP))
         }
         val main = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             addView(left, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
-            addView(side, LinearLayout.LayoutParams(WRAP_CONTENT, MATCH_PARENT))
+            addView(side, LinearLayout.LayoutParams(dp(250), MATCH_PARENT))
         }
-        // dół: pasek stanu + małe flagi języka w prawym rogu
-        val bottom = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            addView(status, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-            for (l in I18n.Lang.entries) {
-                val fv = FlagView(this@MainActivity, l).apply { setOnClickListener { setLanguage(l) } }
-                flags += fv
-                addView(fv, LinearLayout.LayoutParams((24 * dp).toInt(), (16 * dp).toInt()).apply {
-                    setMargins((5 * dp).toInt(), (4 * dp).toInt(), (5 * dp).toInt(), (4 * dp).toInt())
-                })
-            }
+        fun headerButton(action: () -> Unit) = Button(this).apply {
+            minHeight = 0; minimumHeight = 0; minWidth = 0; minimumWidth = 0
+            setPadding(0,0,0,0); isAllCaps = false; setTextSize(17f)
+            setOnClickListener { action() }
         }
-        val root = LinearLayout(this).apply {
+        langButton = headerButton { chooseLanguage() }
+        themeButton = headerButton { chooseTheme() }
+        settingsButton = headerButton { settings() }
+        header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(5), dp(12), dp(5))
+            addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.termo_logo) }, LinearLayout.LayoutParams(dp(32), dp(32)))
+            addView(TextView(this@MainActivity).apply { text = I18n.APP_NAME; textSize = 16f; setPadding(dp(8),0,dp(8),0); tag = "appTitle" }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            for (b in listOf(langButton, themeButton, settingsButton)) addView(b, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginStart = dp(6) })
+        }
+        banner = PakerAds(this)
+        root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.BLACK)
+            addView(header, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
             addView(main, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-            addView(bottom, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            addView(status, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            addView(banner.bar, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
-        applyTexts()
-        // targetSdk 36 = edge-to-edge: odsun od paskow systemowych i wyciecia aparatu
+        applyTexts(); applyTheme()
         root.setOnApplyWindowInsetsListener { v, ins ->
             val b = ins.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
             v.setPadding(b.left, b.top, b.right, b.bottom)
@@ -183,48 +240,108 @@ class MainActivity : Activity() {
         }
         setContentView(root)
     }
+    private fun chooseLanguage() {
+        val languages = I18n.Lang.entries
+        val labels = arrayOf(I18n.t("language_system")) + languages.map { it.flag + " " + it.label }.toTypedArray()
+        val saved = prefs.getString("lang", null)
+        dialog().setTitle(I18n.t("language")).setSingleChoiceItems(labels, if (saved == null) 0 else languages.indexOfFirst { it.code == saved } + 1) { d, i ->
+            I18n.set(languages.getOrNull(i - 1), prefs); applyTexts(); applyTheme(); d.dismiss()
+        }.setNegativeButton(I18n.t("cancel"), null).show()
+    }
 
-    private fun setLanguage(l: I18n.Lang) {
-        I18n.set(l, prefs)
+    private fun chooseTheme() {
+        val modes = listOf("system", "light", "dark")
+        dialog().setTitle(I18n.t("theme")).setSingleChoiceItems(modes.map { I18n.t("theme_" + it) }.toTypedArray(), modes.indexOf(theme)) { d, i ->
+            theme = modes[i]; prefs.edit().putString("theme", theme).apply(); applyTheme(); applyTexts(); d.dismiss()
+        }.setNegativeButton(I18n.t("cancel"), null).show()
+    }
+
+    private fun settings() = dialog().setTitle(I18n.t("settings")).setItems(arrayOf(I18n.t("language"), I18n.t("theme"), I18n.t("page"), I18n.t("about"))) { _, i ->
+        when (i) {
+            0 -> chooseLanguage(); 1 -> chooseTheme(); 2 -> page()
+            3 -> dialog().setTitle(I18n.APP_NAME).setMessage("v" + packageManager.getPackageInfo(packageName, 0).versionName + "\nPaker · jkusa87-art · GPL-3.0\nhttps://github.com/jkusa87-art/termo-s0-40").setPositiveButton("OK", null).show()
+        }
+    }.setNegativeButton(I18n.t("cancel"), null).show()
+
+    private fun setState(key: String) {
+        stateKey = key
+        ready = false
+        view.clearFrame(I18n.t(key))
+        if (recorder.active) stopRecording()
         applyTexts()
     }
 
-    /** Ustawia napisy przycisków wg wybranego języka (bez restartu kamery). */
+    private fun applyTheme() {
+        root.setBackgroundColor(panel()); header.setBackgroundColor(panel()); side.setBackgroundColor(panel()); empty.setBackgroundColor(panel())
+        emptyText.setTextColor(ink()); status.setTextColor(ink())
+        (header.findViewWithTag<TextView>("appTitle")).setTextColor(ink())
+        for (b in listOf(langButton, themeButton, settingsButton, retry)) { b.background = circle(surface()); b.setTextColor(ink()) }
+        applyControls()
+        banner.render(dark(), I18n.lang.code)
+    }
+
+    private fun applyControls() {
+        for ((b, key) in buttons) {
+            val enabled = ControlPolicy.enabled(key, ready && view.current() != null, recorder.active)
+            b.isEnabled = enabled
+            val selected = (key == "area" && view.areaMode) || (key == "record" && recorder.active) || (key == "range" && highRange) || (key == "log" && logView.visibility == View.VISIBLE)
+            b.background = circle(if (selected) Color.parseColor("#ed8a24") else surface(), 9)
+            b.setTextColor(if (selected) Color.BLACK else ink()); b.alpha = if (enabled) 1f else 0.45f
+        }
+    }
+
     private fun applyTexts() {
         for ((b, key) in buttons) b.text = I18n.t(key)
-        if (view.areaMode) btnArea.text = I18n.t("area") + " ✓"
-        if (recorder.active) btnRec.text = I18n.t("stop")
-        for (fv in flags) fv.selected2 = fv.lang == I18n.lang
+        btnArea.text = I18n.t("area") + if (view.areaMode) " ✓" else ""
+        btnRec.text = I18n.t(if (recorder.active) "stop" else "record")
+        for ((b, key) in buttons) {
+            if (key == "range" && highRange) b.text = I18n.t("range_high")
+            if (key == "rotate") b.text = I18n.t(key) + " " + view.rotation90 * 90 + "°"
+            if (key == "palette") b.text = I18n.t(key) + "\n" + Palettes.names[view.palette]
+            if (key == "emissivity") b.text = I18n.t(key) + " " + "%.2f".format(emissivity)
+        }
+        langButton.text = I18n.lang.flag; langButton.contentDescription = I18n.t("language")
+        themeButton.text = if (theme == "system") "◐" else if (dark()) "☾" else "☀"; themeButton.contentDescription = I18n.t("theme") + ": " + I18n.t("theme_" + theme)
+        settingsButton.text = "⚙"; settingsButton.contentDescription = I18n.t("settings")
+        retry.text = I18n.t("retry")
+        empty.visibility = if (ready) View.GONE else View.VISIBLE
+        retry.visibility = if (stateKey == "waiting" || stateKey == "permission") View.GONE else View.VISIBLE
+        if (!ready) {
+            emptyText.text = I18n.t(stateKey) + if (stateKey == "no_camera" || stateKey == "denied") "\n" + I18n.t("connect_hint") else ""
+            status.text = I18n.t(stateKey)
+        }
+        applyControls()
+        banner.render(dark(), I18n.lang.code)
     }
 
     private fun rotate() {
         view.rotation90 = view.rotation90 + 1
         prefs.edit().putInt("rotation", view.rotation90).apply()
-        toast(I18n.f("rotate_toast", view.rotation90 * 90))
+        toast(I18n.f("rotate_toast", view.rotation90 * 90)); applyTexts()
     }
 
     private fun nextPalette() {
         view.palette = (view.palette + 1) % Palettes.tables.size
         prefs.edit().putInt("palette", view.palette).apply()
-        toast(Palettes.names[view.palette])
+        toast(Palettes.names[view.palette]); applyTexts()
     }
 
     private fun toggleArea() {
         view.areaMode = !view.areaMode
         btnArea.text = I18n.t("area") + if (view.areaMode) " ✓" else ""
-        if (view.areaMode) toast(I18n.t("area_hint"))
+        if (view.areaMode) toast(I18n.t("area_hint")); applyTexts()
     }
 
     private fun chooseEmissivity() {
         val labels = EMISSIVITY.map { "%s %.2f".format(I18n.t(it.first), it.second) }.toTypedArray()
         val cur = EMISSIVITY.indexOfFirst { abs(it.second - emissivity) < 0.005f }
-        AlertDialog.Builder(this)
+        dialog()
             .setTitle(I18n.f("emis_title", emissivity))
             .setSingleChoiceItems(labels, cur) { d, which ->
                 emissivity = EMISSIVITY[which].second
                 prefs.edit().putFloat("emissivity", emissivity).apply()
                 emissivitySent = false        // watek kamery wysle ja przy nastepnej klatce
-                toast(I18n.f("emis_toast", emissivity))
+                toast(I18n.f("emis_toast", emissivity)); applyTexts()
                 d.dismiss()
             }
             .setNegativeButton(I18n.t("cancel"), null)
@@ -234,25 +351,30 @@ class MainActivity : Activity() {
     // ---------------- kamera ----------------
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
         super.onRequestPermissionsResult(code, perms, res)
+        if (code != 1) return
+        cameraPermissionPending = false
         val ok = res.isNotEmpty() && res[0] == PackageManager.PERMISSION_GRANTED
         log("uprawnienie CAMERA: $ok")
-        if (!ok) status.text = I18n.t("no_cam_perm")
+        if (ok && active) findAndOpen(false) else if (!ok) setState("denied")
     }
 
-    private fun findAndOpen() {
+    private fun findAndOpen(request: Boolean = false) {
+        if (camera != null || permissionPending || cameraPermissionPending) return
+        val dev = usb.deviceList.values.filter { CameraModels.candidateScore(it) > 0 }
+            .maxByOrNull { CameraModels.candidateScore(it) }
+        if (dev == null) { setState("no_camera"); return }
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            log("prosze o uprawnienie CAMERA (wymagane dla kamer UVC)")
+            if (!request) { setState("denied"); return }
+            cameraPermissionPending = true
+            setState("permission")
             requestPermissions(arrayOf(Manifest.permission.CAMERA), 1)
             return
         }
-        // najpierw znane modele (po nazwie USB), potem VID InfiRay, na koncu dowolna kamera UVC
-        val dev = usb.deviceList.values.filter { CameraModels.candidateScore(it) > 0 }
-            .maxByOrNull { CameraModels.candidateScore(it) }
-        if (dev == null) { log("nie znaleziono kamery termowizyjnej USB - podlacz ja"); status.text = I18n.t("no_camera"); return }
         log("znaleziono: ${dev.productName} [%04x:%04x] ${dev.deviceName}".format(dev.vendorId, dev.productId))
         if (usb.hasPermission(dev)) start(dev)
         else if (!permissionPending) {
             permissionPending = true
+            setState("permission")
             val pi = PendingIntent.getBroadcast(this, 0, Intent(ACTION_PERM).setPackage(packageName), PendingIntent.FLAG_MUTABLE)
             usb.requestPermission(dev, pi)
         }
@@ -262,10 +384,11 @@ class MainActivity : Activity() {
         if (camera != null) return
         val cam = UvcCamera(usb, dev, ::log)
         val err = cam.open()
-        if (err != null) { log("${dev.productName}: $err"); cam.close(); status.text = "${dev.productName ?: I18n.t("camera")}: ${I18n.t(err)}"; return }
-        if (!cam.startStreaming()) { cam.close(); status.text = I18n.t("stream_fail"); return }
+        if (err != null) { log("${dev.productName}: $err"); cam.close(); setState(err); return }
+        if (!cam.startStreaming()) { cam.close(); setState("stream_fail"); return }
         if (!cam.verified) toast(I18n.f("experimental", cam.displayName))
         camera = cam
+        setState("waiting")
         running = true
         emissivitySent = false
         worker = Thread({ loop(cam) }, "thermal").also { it.start() }
@@ -279,7 +402,7 @@ class MainActivity : Activity() {
         fun invalidateMeasurement() {
             val message = I18n.t("invalid_frame")
             view.clearFrame(message)
-            runOnUiThread { status.text = message; if (recorder.active) stopRecording() }
+            runOnUiThread { if (camera === cam && view.current() == null) setState("invalid_frame") }
         }
         while (running) {
             val s = UvcIso.nativeReadFrame(buf, seq, 1000)
@@ -313,6 +436,7 @@ class MainActivity : Activity() {
                 }
             }
             view.setFrame(f)
+            runOnUiThread { if (!ready && camera === cam && view.current() != null) { ready = true; applyTexts() } }
             frames++
             val now = System.nanoTime()
             if (now - t0 > 1_000_000_000L) { fps = frames * 1e9f / (now - t0); frames = 0; t0 = now }
@@ -327,6 +451,7 @@ class MainActivity : Activity() {
                 runOnUiThread { status.text = txt }
             }
         }
+        runOnUiThread { if (camera === cam && running) { stop(); setState("invalid_frame") } }
     }
 
     private fun stop() {
@@ -334,7 +459,7 @@ class MainActivity : Activity() {
         running = false
         worker?.join(1500); worker = null
         camera?.close(); camera = null
-        view.clearFrame(I18n.t("no_camera"))
+        setState("no_camera")
     }
 
     private fun toggleRange() {
@@ -345,7 +470,7 @@ class MainActivity : Activity() {
         }
         highRange = next
         ThermalMath.setHighRange(highRange)
-        view.clearFrame(I18n.t("invalid_frame"))
+        setState("waiting")
         toast(I18n.t(if (highRange) "range_high_toast" else "range_normal_toast"))
     }
 
@@ -353,14 +478,14 @@ class MainActivity : Activity() {
     private fun toggleRecording() {
         if (recorder.active) { stopRecording(); return }
         if (view.current() == null) { toast(I18n.t("no_image")); return }
-        if (recorder.start(stamp())) { btnRec.text = I18n.t("stop"); btnRec.setTextColor(Color.RED); toast(I18n.t("recording")) }
+        if (recorder.start(stamp())) { applyTexts(); toast(I18n.t("recording")) }
         else toast(I18n.t("rec_fail"))
     }
 
     private fun stopRecording() {
         if (!recorder.active) return
         val ok = recorder.stop()
-        btnRec.text = I18n.t("record"); btnRec.setTextColor(Color.WHITE)
+        applyTexts()
         toast(if (ok) I18n.f("saved", "Movies/Termo/${recorder.name}.mp4") else I18n.t("rec_empty"))
     }
 

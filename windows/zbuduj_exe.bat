@@ -5,7 +5,7 @@ cd /d "%~dp0"
 set LIB=..\python\ht301_hacklib-master
 if not exist "%LIB%" set LIB=..\ht301_hacklib-master
 py -3 -m PyInstaller --noconfirm --clean --windowed --onedir --name TermoS040 --icon termo.ico ^
-  --add-data "termo.ico;." --paths "%LIB%" ^
+  --add-data "termo.ico;." --add-data "termo_logo.png;." --add-data "termo_motion.webp;." --add-data "banners.json;." --paths "%LIB%" ^
   --exclude-module matplotlib --exclude-module tkinter ^
   --exclude-module PySide6.QtNetwork --exclude-module PySide6.QtQml --exclude-module PySide6.QtQuick ^
   termo_app.py || (pause & exit /b 1)
