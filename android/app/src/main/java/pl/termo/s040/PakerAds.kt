@@ -1,4 +1,4 @@
-// Adapted from the common Paker Kotlin banner in WiFi-Scanner-by-Paker (GPL-3.0, © 2026 jkusa87-art).
+// Adapted from the common Paker Kotlin banner in WiFi-Scanner-by-Paker (GPL-3.0, © 2026 PakerSoft (pakersoft.com)).
 // Catalog-only requests, no tracking, no camera or measurement data.
 package pl.termo.s040
 
