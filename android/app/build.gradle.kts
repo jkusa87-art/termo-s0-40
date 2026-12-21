@@ -17,8 +17,9 @@ android {
         applicationId = "pl.termo.s040"
         minSdk = 31
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.6"
+        versionCode = 7
+        versionName = "0.7"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += "arm64-v8a" }
     }
 
@@ -38,6 +39,7 @@ android {
     }
 
     buildTypes {
+        debug { ndk { abiFilters += "x86_64" } } // emulator only; release remains arm64
         release {
             isMinifyEnabled = false
             signingConfig = if (ksFile.exists()) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
@@ -57,4 +59,10 @@ android {
     }
 }
 
- dependencies { testImplementation("junit:junit:4.13.2") }
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:core:1.6.1")
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
+}
