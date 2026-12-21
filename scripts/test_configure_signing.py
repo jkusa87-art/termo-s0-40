@@ -5,7 +5,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
-from configure_signing import configure, property_value, select
+from configure_signing import configure, property_value, select, STABLE_CERT_SHA256
 
 
 class SigningSelectionTests(unittest.TestCase):
@@ -103,9 +103,29 @@ class SigningSelectionTests(unittest.TestCase):
                 configure(self.android | {"ANDROID_KEYSTORE_BASE64": "!"}, root, root)
             self.assertEqual(list(Path(root).iterdir()), [])
 
+    def test_migration_uses_only_common_android_credentials(self):
+        self.assertEqual(select(self.termo | self.android, "paker-migration")[0], "ANDROID")
+        self.assertIsNone(select(self.termo, "paker-migration"))
+        with tempfile.TemporaryDirectory() as root:
+            with self.assertRaises(ValueError):
+                configure(self.termo | {"REQUIRE_RELEASE_SIGNING": "true"}, root, root,
+                          profile="paker-migration")
+            self.assertEqual(list(Path(root).iterdir()), [])
+            self.assertEqual(configure(self.termo | self.android, root, root, self.digest,
+                                       profile="paker-migration"), "ANDROID")
+
+    def test_migration_cannot_sign_with_legacy_certificate(self):
+        with tempfile.TemporaryDirectory() as root:
+            with self.assertRaisesRegex(ValueError, "legacy certificate"):
+                configure(self.android, root, root, STABLE_CERT_SHA256, "paker-migration")
+            self.assertEqual(list(Path(root).iterdir()), [])
+        with self.assertRaisesRegex(ValueError, "Unknown"):
+            select({}, "invalid")
+
     def test_properties_escape(self):
         self.assertEqual(property_value(" a\\b\nż"), r"\ a\\b\u000a\u017c")
 
 
 if __name__ == "__main__":
     unittest.main()
+

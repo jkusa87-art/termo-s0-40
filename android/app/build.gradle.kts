@@ -14,7 +14,7 @@ android {
     ndkVersion = "27.0.12077973"
 
     defaultConfig {
-        applicationId = "pl.termo.s040"
+        applicationId = "io.github.jkusa87art.termos040"
         minSdk = 31
         targetSdk = 36
         versionCode = 7
@@ -23,12 +23,12 @@ android {
         ndk { abiFilters += "arm64-v8a" }
     }
 
-    // Wlasny klucz podpisu: plik android/keystore.properties (NIE wrzucac do repozytorium):
-    //   storeFile=C:/sciezka/termo-release.jks
+    // Produkcyjny klucz Paker dla nowego applicationId: plik android/keystore.properties (NIE wrzucac do repozytorium):
+    //   storeFile=C:/sciezka/paker-release.jks
     //   storePassword=...
-    //   keyAlias=termo
+    //   keyAlias=<alias klucza Paker>
     //   keyPassword=...
-    // Bez tego pliku wersja release jest podpisana kluczem testowym (debug).
+    // Produkcyjna kompilacja wymaga klucza; lokalne testy używają tylko debug.
     signingConfigs {
         if (ksFile.exists()) create("release") {
             storeFile = file(ks.getProperty("storeFile"))
@@ -42,7 +42,7 @@ android {
         debug { ndk { abiFilters += "x86_64" } } // emulator only; release remains arm64
         release {
             isMinifyEnabled = false
-            signingConfig = if (ksFile.exists()) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
+            if (ksFile.exists()) signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {
@@ -66,3 +66,4 @@ dependencies {
     androidTestImplementation("androidx.test:core:1.6.1")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
 }
+

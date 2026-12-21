@@ -50,7 +50,6 @@ import kotlin.math.abs
 class MainActivity : Activity() {
     companion object {
         private const val TAG = "Termo"
-        private const val ACTION_PERM = "pl.termo.s040.USB_PERMISSION"
         private val EMISSIVITY = listOf(
             "m_skin" to 0.98f, "m_paint" to 0.95f, "m_plastic" to 0.93f, "m_concrete" to 0.92f,
             "m_wood" to 0.90f, "m_water" to 0.96f, "m_metal_ox" to 0.80f, "m_metal_matte" to 0.50f,
@@ -58,6 +57,8 @@ class MainActivity : Activity() {
         )
     }
 
+    // USB permission callbacks cannot collide with the legacy installed application.
+    private val actionPerm get() = "$packageName.USB_PERMISSION"
     private lateinit var usb: UsbManager
     private lateinit var prefs: SharedPreferences
     private lateinit var view: ThermalView
@@ -105,7 +106,7 @@ class MainActivity : Activity() {
         override fun onReceive(ctx: Context, i: Intent) {
             val dev = i.getParcelableExtra(UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
             when (i.action) {
-                ACTION_PERM -> {
+                actionPerm -> {
                     permissionPending = false
                     val ok = i.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
                     log("uprawnienie USB: $ok")
@@ -131,7 +132,7 @@ class MainActivity : Activity() {
         view.palette = prefs.getInt("palette", 0).coerceIn(0, Palettes.tables.size - 1)
         view.rotation90 = prefs.getInt("rotation", 0)
         applyTexts()
-        val f = IntentFilter(ACTION_PERM).apply { addAction(UsbManager.ACTION_USB_DEVICE_DETACHED) }
+        val f = IntentFilter(actionPerm).apply { addAction(UsbManager.ACTION_USB_DEVICE_DETACHED) }
         registerReceiver(receiver, f, RECEIVER_NOT_EXPORTED)
         log("Termo S0-40 ${packageManager.getPackageInfo(packageName, 0).versionName}")
     }
@@ -377,7 +378,7 @@ class MainActivity : Activity() {
         else if (!permissionPending) {
             permissionPending = true
             setState("permission")
-            val pi = PendingIntent.getBroadcast(this, 0, Intent(ACTION_PERM).setPackage(packageName), PendingIntent.FLAG_MUTABLE)
+            val pi = PendingIntent.getBroadcast(this, 0, Intent(actionPerm).setPackage(packageName), PendingIntent.FLAG_MUTABLE)
             usb.requestPermission(dev, pi)
         }
     }
@@ -546,3 +547,4 @@ class MainActivity : Activity() {
         }
     }
 }
+

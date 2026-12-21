@@ -5,9 +5,9 @@
 
 ## ⬇️ [Pobierz – najnowsza wersja (Android i Windows)](https://github.com/jkusa87-art/termo-s0-40/releases/latest)
 
-Na stronie wydania przewiń do sekcji **Assets**: telefon – plik **TermoS040-….apk** ([instrukcja](#instalacja-na-telefonie)),
+Na stronie wydania przewiń do sekcji **Assets**: telefon – plik **TermoS040-Paker-….apk** ([instrukcja](#instalacja-na-telefonie)),
 komputer – plik **TermoS040-…-windows.zip** ([instrukcja](#program-na-windows)).
-*English: [Download (latest release)](https://github.com/jkusa87-art/termo-s0-40/releases/latest) – `TermoS040-….apk` for Android, `TermoS040-…-windows.zip` for Windows, under **Assets**.*
+*English: [Download (latest release)](https://github.com/jkusa87-art/termo-s0-40/releases/latest) – `TermoS040-Paker-….apk` for Android, `TermoS040-…-windows.zip` for Windows, under **Assets**.*
 
 ## Dlaczego powstała
 
@@ -39,9 +39,20 @@ już tylko aplikacje 64-bitowe (np. Pixel 9a). Dlatego powstała ta aplikacja �
 
 ![Obszar i nagrywanie](docs/android_obszar_nagrywanie.png)
 
+## Zmiana tożsamości Android w 0.7
+
+Wersja 0.7 to **nowa instalacja**, nie aktualizacja historycznego pakietu `pl.termo.s040`.
+Nowy pakiet `io.github.jkusa87art.termos040` używa wspólnego certyfikatu Paker.
+Obie aplikacje mogą pozostać zainstalowane oddzielnie. Nie usuwaj starej aplikacji ani danych, jeśli ich potrzebujesz; prywatne ustawienia nie są automatycznie przenoszone.
+Wybierz nowszą aplikację przy podłączaniu kamery, a poprzednią zamknij, żeby zwolnić urządzenie.
+[Historyczne wydanie v0.5 wraz z oryginalnym APK](https://github.com/jkusa87-art/termo-s0-40/releases/tag/v0.5) pozostaje dostępne.
+Pakiet Windows zachowuje dotychczasową nazwę.
+
+English: Android 0.7 is a separate installation signed with the common Paker key. The legacy app and its private settings remain untouched; migration is not automatic. Keep legacy v0.5 if needed, use only one app with the USB camera at a time. Windows packaging is unchanged.
+
 ## Instalacja na telefonie
 
-1. Pobierz plik `TermoS040-x.y.apk` z [najnowszego wydania](https://github.com/jkusa87-art/termo-s0-40/releases/latest) (sekcja **Assets**).
+1. Pobierz plik `TermoS040-Paker-x.y.apk` z [najnowszego wydania](https://github.com/jkusa87-art/termo-s0-40/releases/latest) (sekcja **Assets**).
 2. Otwórz go na telefonie i zezwól na instalację z tego źródła. Android może ostrzec, że aplikacja
    nie pochodzi ze Sklepu Play – to normalne dla aplikacji instalowanych z pliku.
 3. Podłącz kamerę do USB-C. Gdy Android zapyta, którą aplikacją ją otworzyć, wybierz **Termo S0-40**
@@ -69,7 +80,7 @@ Od wersji 0.4 aplikacja rozpoznaje kamery z rodziny **Xtherm/InfiRay**, które d
 **Eksperymentalna** = kod jest gotowy, ale autor nie ma tej kamery, więc nikt jeszcze nie sprawdził, czy
 temperatury są poprawne. Aplikacja wyświetla wtedy „(eksp.)” przy nazwie kamery. Jeśli masz taką kamerę –
 **zgłoś w *Issues*, czy działa** i jakie temperatury pokazuje w porównaniu z aplikacją producenta
-(najlepiej z plikami ze „Zrzutu”: `Android/data/pl.termo.s040/files/zrzuty/*.raw` i `*.txt`).
+(najlepiej z plikami ze „Zrzutu”: `Android/data/io.github.jkusa87art.termos040/files/zrzuty/*.raw` i `*.txt`).
 
 **Nieobsługiwane:** InfiRay Tiny1-C / P2 / X2 (USB `0BDA:5830`, `0BDA:5840`) – inny format i inne komendy;
 kamery HikMicro – temperatury nie są przesyłane w obrazie.
@@ -202,15 +213,16 @@ on a **Google Pixel 9a with Android 16** ("UnknowDevice"), and the older 32-bit 
 
 - Nieprawidłowe klatki są odrzucane zamiast wyświetlać zastępcze zero. Paleta odpowiada rzeczywistym temperaturom.
 - Testy syntetyczne nie zastępują kalibracji sprzętowej. Nie używaj aplikacji do decyzji medycznych ani zastosowań krytycznych dla bezpieczeństwa.
-- GitHub Actions buduje obie platformy. Do publikacji potrzebny jest **dotychczasowy klucz Termo**, a nie klucz innych aplikacji Paker. W ustawieniach Actions użyj sekretów TERMO_KEYSTORE_BASE64, TERMO_KEYSTORE_PASSWORD, opcjonalnie TERMO_KEY_ALIAS i TERMO_KEY_PASSWORD. Nie umieszczaj kluczy w repozytorium. Certyfikat jest porównywany z APK v0.5; brak zgodności blokuje publikację.
+- GitHub Actions buduje obie platformy. Dla nowej tożsamości Android do publikacji potrzebny jest **wspólny klucz Paker**. W ustawieniach Actions użyj sekretów ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, opcjonalnie ANDROID_KEY_ALIAS i ANDROID_KEY_PASSWORD. Certyfikat jest porównywany z przypiętym produkcyjnym APK QR by Paker 1.1.12; podpis historycznego pakietu v0.5 pozostaje odrębny. Nie umieszczaj kluczy w repozytorium.
 - Niepodpisany testowy APK nie służy do aktualizacji wersji produkcyjnej.
 
 ## 0.7 – PS-007 (wersja robocza)
 - Wspólny nagłówek, wybór 14 języków, motyw systemowy/jasny/ciemny. Nazwa z centralnego katalogu: **Termo S0-40 by Paker**.
 - Ikony pochodzą z centralnych plików `img/termo-s0-40-original-f01.png` oraz `img/termo-s0-40-original-anim.webp`, nie z nowych, ręcznie rysowanych grafik. Wbudowany katalog banerów jest migawką centralnego `banners.json`; aktualizacja asynchroniczna pobiera wyłącznie publiczny katalog i jego grafiki. Baner nie przekazuje klatek, pomiarów, identyfikatorów urządzeń ani zapisów. Brak internetu nie blokuje działania kamery.
 - Przy braku ważnej klatki podgląd pokazuje wyraźny stan USB, a funkcje zależne od pomiaru lub obrazu są nieaktywne. Na Androidzie przycisk połączenia prowadzi do wymaganej zgody systemowej; diagnostyczny dziennik pozostaje dostępny lokalnie.
-- Nie zmieniono protokołu USB, algorytmu obliczania temperatur, formatu zapisanych plików, nazwy technicznej pakietu ani klucza podpisu. Windows nadal używa dotychczasowej przenośnej paczki ZIP zgodnej z katalogiem, a APK zachowuje `pl.termo.s040`. Aktualizacja będzie przez Menedżera Paker dopiero po weryfikacji stabilnego wydania.
+- Nie zmieniono protokołu USB, algorytmu obliczania temperatur ani formatu zapisanych plików. Windows nadal używa dotychczasowej paczki ZIP. Android ma nową tożsamość opisaną powyżej; nie jest aktualizacją pakietu v0.5. Fizyczne połączenie USB i kalibracja nie były testowane w tym wydaniu.
 - Lokalne testy obliczeń Python; testy jednostkowe Android i testy rzeczywistych widżetów Qt w CI bez dostępu do kamery. Oddzielny przebieg emulatora Android 36 sprawdza widok bez kamery, przyciski, motywy, zmianę języka, orientację poziomą i zamykanie dialogu przez Wstecz. Nie są to testy sprzętowe. Teksty interfejsu i dialogów mają komplet 14 tłumaczeń, natomiast techniczne logi diagnostyczne i surowe komunikaty systemowe zachowują oryginalną treść. Tłumaczenia wymagają przeglądu językowego. Tryb poziomy Androida zachowany; orientację, powrót systemowy, pomiary, kalibrację, zapis plików, nagrywanie i zgodność aktualizacji trzeba sprawdzić na fizycznym urządzeniu przed wydaniem. Instalator NSIS nie dodany (dotychczasowy kontrakt ZIP).
 - Wydanie z gałęzi `wydaj-v0.7` może utworzyć wyłącznie draft po weryfikacji dedykowanego certyfikatu Termo. Promocja do wydania stabilnego jest oddzielną bramką po rzeczywistych testach.
 
 Standard: https://github.com/jkusa87-art/jkusa87-art.github.io/blob/main/STANDARD.md
+

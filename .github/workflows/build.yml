@@ -25,17 +25,22 @@ jobs:
           "$SDKM" 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.0.12077973' 'cmake;3.22.1'
       - name: Test release credential selection using fake data
         run: python3 -m unittest discover -s scripts -p 'test_configure_signing.py'
-      - name: Configure existing Termo signing key
+      - name: Verify immutable legacy and Paker production references
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir previous reference
+          gh release download --repo "$GITHUB_REPOSITORY" v0.5 --pattern 'TermoS040-0.5.apk' --dir previous
+          gh release download --repo jkusa87-art/QR-by-Paker v1.1.12 --pattern QR-Android.apk --dir reference
+          bash scripts/verify_migration_apks.sh previous/TermoS040-0.5.apk reference/QR-Android.apk
+      - name: Configure existing Paker signing key for the new package
         if: github.event_name != 'pull_request' && (github.ref_name == 'main' || startsWith(github.ref_name, 'wydaj-v'))
         env:
-          TERMO_KEYSTORE_BASE64: ${{ secrets.TERMO_KEYSTORE_BASE64 }}
-          TERMO_KEYSTORE_PASSWORD: ${{ secrets.TERMO_KEYSTORE_PASSWORD }}
-          TERMO_KEY_ALIAS: ${{ secrets.TERMO_KEY_ALIAS }}
-          TERMO_KEY_PASSWORD: ${{ secrets.TERMO_KEY_PASSWORD }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          SIGNING_PROFILE: paker-migration
           REQUIRE_RELEASE_SIGNING: ${{ startsWith(github.ref_name, 'wydaj-v') }}
         run: python3 scripts/configure_signing.py
       - working-directory: android
@@ -43,47 +48,18 @@ jobs:
           chmod +x gradlew
           ./gradlew testDebugUnitTest assembleDebug
           if [ -f keystore.properties ]; then ./gradlew assembleRelease; fi
-      - name: Compare release signing certificate and upgrade identity
+      - name: Verify Paker production signing certificate and distinct Android identity
         id: signing
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           if [ ! -f android/keystore.properties ]; then
             echo 'verified=false' >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          mkdir previous dist
-          gh release download --repo "$GITHUB_REPOSITORY" v0.5 --pattern 'TermoS040-0.5.apk' --dir previous
-          old_apk=previous/TermoS040-0.5.apk
+          mkdir dist
           new_apk=android/app/build/outputs/apk/release/app-release.apk
-          tools="$ANDROID_HOME/build-tools/36.0.0"
-          "$tools/apksigner" verify --print-certs "$old_apk" > previous/cert.txt
-          "$tools/apksigner" verify --print-certs "$new_apk" > dist/cert.txt
-          old=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' previous/cert.txt)
-          new=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' dist/cert.txt)
-          test "$(grep -cE '^Signer #[0-9]+ certificate SHA-256 digest:' previous/cert.txt)" = 1
-          test "$(grep -cE '^Signer #[0-9]+ certificate SHA-256 digest:' dist/cert.txt)" = 1
-          if [ -z "$old" ] || [ "$old" != "$new" ]; then
-            echo 'Signing certificate differs from stable v0.5; publication blocked.' >&2
-            exit 1
-          fi
-          echo 'Production signing certificate matches stable v0.5.'
-          "$tools/aapt" dump badging "$old_apk" > previous/badging.txt
-          "$tools/aapt" dump badging "$new_apk" > dist/badging.txt
-          python3 - <<'PYCODE'
-          import re
-          from pathlib import Path
-          def package(path):
-              return re.search(r"^package: name='([^']+)' versionCode='([0-9]+)' versionName='([^']+)'", Path(path).read_text(), re.M).groups()
-          old_id, old_code, old_version = package("previous/badging.txt")
-          new_id, new_code, new_version = package("dist/badging.txt")
-          assert old_id == new_id == "pl.termo.s040"
-          assert old_version == "0.5" and new_version == "0.7"
-          assert int(new_code) > int(old_code)
-          print("Package identity, versionName and increasing versionCode verified.")
-          PYCODE
-          cp "$new_apk" dist/TermoS040-0.7.apk
+          bash scripts/verify_migration_apks.sh previous/TermoS040-0.5.apk reference/QR-Android.apk "$new_apk"
+          cp "$new_apk" dist/TermoS040-Paker-0.7.apk
           echo 'verified=true' >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
@@ -154,15 +130,68 @@ jobs:
         with:
           name: android-no-camera-results
           path: android/app/build/outputs/androidTest-results/connected/
+  android-coexist:
+    runs-on: ubuntu-latest
+    needs: [android]
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install Android build tools
+        run: |
+          SDKM=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -1)
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" 'build-tools;36.0.0'
+      - uses: actions/download-artifact@v4
+        if: needs.android.outputs.signed == 'true'
+        with:
+          name: android-release
+          path: candidate
+      - uses: actions/download-artifact@v4
+        if: needs.android.outputs.signed != 'true'
+        with:
+          name: android-test
+          path: candidate
+      - name: Fetch and verify references for real co-installation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNED: ${{ needs.android.outputs.signed }}
+        run: |
+          mkdir previous reference
+          gh release download --repo "$GITHUB_REPOSITORY" v0.5 --pattern TermoS040-0.5.apk --dir previous
+          gh release download --repo jkusa87-art/QR-by-Paker v1.1.12 --pattern QR-Android.apk --dir reference
+          if [ "$SIGNED" = true ]; then
+            bash scripts/verify_migration_apks.sh previous/TermoS040-0.5.apk reference/QR-Android.apk candidate/TermoS040-Paker-0.7.apk
+            mv candidate/TermoS040-Paker-0.7.apk candidate/new.apk
+          else
+            bash scripts/verify_migration_apks.sh previous/TermoS040-0.5.apk reference/QR-Android.apk
+            mv candidate/app-debug.apk candidate/new.apk
+            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify candidate/new.apk
+            "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging candidate/new.apk | grep "^package: name='io.github.jkusa87art.termos040'"
+          fi
+      - name: Real legacy production APK plus new candidate installation and launch
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash scripts/test_android_coexist.sh previous/TermoS040-0.5.apk candidate/new.apk
   publish:
     if: github.event_name == 'push' && startsWith(github.ref_name, 'wydaj-v')
-    needs: [android, windows, android-no-camera-ui]
+    needs: [android, windows, android-no-camera-ui, android-coexist]
     permissions:
       contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Require compatible Android signing key
+      - name: Require verified new Paker package signing key
         env:
           VERIFIED: ${{ needs.android.outputs.signed }}
         run: test "$VERIFIED" = true
@@ -180,7 +209,8 @@ jobs:
         run: |
           set -eu
           test "$GITHUB_REF_NAME" = wydaj-v0.7
-          test -f dist/TermoS040-0.7.apk
+          test -f dist/TermoS040-Paker-0.7.apk
           test -f dist/TermoS040-0.7-windows.zip
           (cd dist && sha256sum *.apk *.zip > SHA256SUMS.txt)
-          gh release create v0.7 dist/* --target "$GITHUB_SHA" --title "Termo S0-40 by Paker 0.7" --notes "Paker interface, language and theme settings, safe USB connection state. Requires physical-camera and update validation before promotion." --draft
+          gh release create v0.7 dist/* --target "$GITHUB_SHA" --title "Termo S0-40 by Paker 0.7" --notes "New Android installation (io.github.jkusa87art.termos040), signed with the Paker key. The legacy pl.termo.s040 app and its private settings are not automatically replaced or migrated. Legacy v0.5 remains available. Windows packaging unchanged. No physical USB camera / calibration / measurement validation was conducted for this release. Promotion requires verification of all package, signer and catalog evidence." --draft
+
