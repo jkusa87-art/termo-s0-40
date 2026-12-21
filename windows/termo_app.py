@@ -21,9 +21,12 @@ import cv2
 import ht301_hacklib
 from thermal_validation import checked_temperatures, palette_values
 from PySide6 import QtCore, QtGui, QtWidgets
+from termo_ui import LANGS, LANG_NAMES, FLAGS, UI, resolve
+from paker_ads import PakerBanner
 
-APP_NAME = "Termo S0-40"
-VERSION = "0.6"
+APP_NAME = "Termo S0-40 by Paker"
+PAGE = "https://jkusa87-art.github.io/?app=termo-s0-40#narzedzia"
+VERSION = "0.7"
 ROWS_META = 4
 # rozmiar ramki (szer, wys z liniami danych) -> rozmiary, dla których ht301_hacklib ma parametry
 FRAME_SIZES = {(240, 184), (256, 196), (384, 292), (640, 516)}
@@ -37,7 +40,6 @@ EMISSIVITY = [("m_skin", 0.98), ("m_paint", 0.95), ("m_plastic", 0.93), ("m_conc
               ("m_metal_shiny", 0.20)]
 
 # Tłumaczenia interfejsu: polski, angielski, chiński (uproszczony). Logi diagnostyczne zostają po polsku.
-LANGS = ["pl", "en", "zh"]
 LANG = "en"
 TR = {
     "title": ("kamera termowizyjna", "thermal camera", "热像仪"),
@@ -86,7 +88,8 @@ TR = {
 
 
 def t(key, *args):
-    v = TR.get(key, (key,) * 3)[LANGS.index(LANG)]
+    d = UI.get(key, {})
+    v = d.get(LANG) or d.get("en") or TR.get(key, (key,) * 3)[{"pl":0, "zh":2}.get(LANG,1)]
     return v.format(*args) if args else v
 
 
@@ -284,7 +287,7 @@ class ThermalView(QtWidgets.QWidget):
     def __init__(self):
         super().__init__()
         self.setMouseTracking(True)
-        self.setMinimumSize(480, 360)
+        self.setMinimumSize(280, 220)
         self.data = None
         self.palette = 0
         self.rotation = 0          # 0..3, co 90° w prawo
@@ -295,6 +298,11 @@ class ThermalView(QtWidgets.QWidget):
         self.dst = QtCore.QRectF()
         self.status_text = ""
         self.on_drawn = None
+        self.empty_logo = QtGui.QPixmap(os.path.join(HERE, "termo_logo.png"))
+        self.motion = QtGui.QMovie(os.path.join(HERE, "termo_motion.webp"))
+        self.motion.setScaledSize(QtCore.QSize(96, 96))
+        self.motion.frameChanged.connect(lambda _: self.update() if self.data is None else None)
+        self.motion.start()
 
     # dane po obrocie
     def rotated(self):
@@ -353,13 +361,20 @@ class ThermalView(QtWidgets.QWidget):
         p = QtGui.QPainter(self)
         p.fillRect(self.rect(), QtCore.Qt.black)
         if self.data is None:
-            p.setPen(QtCore.Qt.white)
-            p.drawText(self.rect(), QtCore.Qt.AlignCenter, self.status_text or t("waiting"))
+            p.fillRect(self.rect(), self.palette_for_empty())
+            p.setPen(self.parentWidget().palette().color(QtGui.QPalette.WindowText))
+            logo = self.motion.currentPixmap() if self.motion.isValid() else self.empty_logo.scaled(96, 96, QtCore.Qt.KeepAspectRatio, QtCore.Qt.SmoothTransformation)
+            p.drawPixmap((self.width() - logo.width()) // 2, max(0, self.height() // 2 - 100), logo)
+            body = QtCore.QRect(14, self.height() // 2 + 5, max(1, self.width() - 28), max(1, self.height() // 2 - 5))
+            p.drawText(body, QtCore.Qt.AlignHCenter | QtCore.Qt.AlignTop | QtCore.Qt.TextWordWrap, self.status_text or t("waiting"))
             return
         self.dst = self.render_to(p, self.width(), self.height(), 1.0, False, hover=True)
         p.end()
         if self.on_drawn:
             self.on_drawn()
+
+    def palette_for_empty(self):
+        return self.parentWidget().palette().color(QtGui.QPalette.Window)
 
     def render_to(self, p, W, H, k, show_status, hover=False):
         """Rysuje obraz z markerami na dowolnym QPainter (okno, zrzut, film). Zwraca prostokąt obrazu."""
@@ -470,7 +485,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.test_frames = args.test
         self.frames_seen = 0
         self.warned = False
-        self.last_status_key = ""
+        self.last_status_key = "no_camera"
+        self.theme = self.settings.value("theme", "system")
+        self.test_no_camera = getattr(args, "no_camera", False)
 
         pics = QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.PicturesLocation)
         vids = QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.MoviesLocation)
@@ -484,7 +501,7 @@ class MainWindow(QtWidgets.QMainWindow):
             b = QtWidgets.QPushButton()
             self.tr_buttons.append((b, key))
             b.setMinimumHeight(38)
-            b.clicked.connect(fn)
+            b.clicked.connect(lambda checked=False: fn())
             grid.addWidget(b, r, c)
             return b
         btn("shutter", lambda: self.worker.command("shutter"), 0, 0)
@@ -503,12 +520,36 @@ class MainWindow(QtWidgets.QMainWindow):
         grid.addWidget(hint, 6, 0, 1, 2)
 
         central = QtWidgets.QWidget()
-        lay = QtWidgets.QHBoxLayout(central)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.addWidget(self.view, 1)
-        lay.addWidget(side)
+        layout = QtWidgets.QVBoxLayout(central)
+        layout.setContentsMargins(8, 8, 8, 4)
+        head = QtWidgets.QHBoxLayout()
+        self.brand = QtWidgets.QLabel(APP_NAME)
+        self.brand.setStyleSheet("font-weight: 700; font-size: 15px")
+        head.addWidget(self.brand, 1)
+        self.lang_button = QtWidgets.QToolButton()
+        self.theme_button = QtWidgets.QToolButton()
+        self.settings_button = QtWidgets.QToolButton()
+        self.settings_button.setText("⚙")
+        for b in (self.lang_button, self.theme_button, self.settings_button):
+            b.setFixedSize(36, 36)
+            b.setStyleSheet("QToolButton { border: 1px solid palette(mid); border-radius: 18px; font-size: 17px; }")
+            head.addWidget(b)
+        self.lang_button.clicked.connect(self.choose_language)
+        self.theme_button.clicked.connect(self.choose_theme)
+        self.settings_button.clicked.connect(self.choose_settings)
+        layout.addLayout(head)
+        content = QtWidgets.QHBoxLayout()
+        content.addWidget(self.view, 1)
+        scroll = QtWidgets.QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(side)
+        scroll.setMinimumWidth(250)
+        scroll.setMaximumWidth(360)
+        content.addWidget(scroll)
+        layout.addLayout(content, 1)
+        self.banner = PakerBanner(self.settings, t, online=not self.test_no_camera)
+        layout.addWidget(self.banner)
         self.setCentralWidget(central)
-
         self.logbox = QtWidgets.QPlainTextEdit(readOnly=True)
         self.logbox.setMaximumBlockCount(300)
         self.logdock = QtWidgets.QDockWidget("Log", self)
@@ -518,61 +559,119 @@ class MainWindow(QtWidgets.QMainWindow):
 
         self.status = QtWidgets.QLabel("Start…")
         self.statusBar().addWidget(self.status, 1)
-        # małe flagi języka w prawym dolnym rogu
-        self.flag_buttons = {}
-        flags = QtWidgets.QWidget()
-        fl = QtWidgets.QHBoxLayout(flags)
-        fl.setContentsMargins(0, 0, 4, 0)
-        fl.setSpacing(6)
-        for code in LANGS:
-            b = QtWidgets.QToolButton()
-            b.setAutoRaise(True)
-            b.setIconSize(QtCore.QSize(26, 17))
-            b.setToolTip({"pl": "Polski", "en": "English", "zh": "中文"}[code])
-            b.clicked.connect(lambda _=False, c=code: self.set_language(c))
-            fl.addWidget(b)
-            self.flag_buttons[code] = b
-        self.statusBar().addPermanentWidget(flags)
-        self.resize(1200, 760)
-
+        self.resize(1100, 690)
         global LANG
         saved = self.settings.value("lang", None)
-        sys_lang = QtCore.QLocale.system().name()[:2]
-        LANG = saved if saved in LANGS else (sys_lang if sys_lang in LANGS else "en")
+        LANG = resolve(saved, QtCore.QLocale.system().name()[:2])
         if args.lang in LANGS:
             LANG = args.lang
+        self.apply_theme()
         self.apply_texts()
-
+        self.on_status("no_camera")
         self.worker = CameraWorker(args.index)
         self.worker.emissivity = float(self.settings.value("emissivity", 0.98))
         self.worker.frame.connect(self.on_frame)
         self.worker.status.connect(self.on_status)
         self.worker.log.connect(self.on_log)
-        self.worker.start()
+        if not self.test_no_camera:
+            self.worker.start()
 
     # ---- język
+    def _menu(self, button, options):
+        m = QtWidgets.QMenu(self)
+        for text, action in options:
+            a = m.addAction(text)
+            a.triggered.connect(lambda checked=False, cb=action: cb())
+        m.exec(button.mapToGlobal(QtCore.QPoint(0, button.height())))
+
+    def choose_language(self):
+        self._menu(self.lang_button, [(t("language_system"), lambda: self.set_language(None))] +
+                   [(FLAGS[code] + " " + LANG_NAMES[code], lambda c=code: self.set_language(c)) for code in LANGS])
+
+    def choose_theme(self):
+        self._menu(self.theme_button, [(t("theme_" + mode), lambda m=mode: self.set_theme(m)) for mode in ("system", "light", "dark")])
+
+    def choose_settings(self):
+        self._menu(self.settings_button, [(t("language"), self.choose_language), (t("theme"), self.choose_theme),
+                                         (t("page"), lambda: QtGui.QDesktopServices.openUrl(QtCore.QUrl(PAGE))),
+                                         (t("about"), lambda: QtWidgets.QMessageBox.about(self, APP_NAME, f"{APP_NAME} {VERSION}\nPaker · jkusa87-art · GPL-3.0\nhttps://github.com/jkusa87-art/termo-s0-40"))])
+
     def set_language(self, code):
         global LANG
-        LANG = code
-        self.settings.setValue("lang", code)
+        LANG = resolve(code, QtCore.QLocale.system().name()[:2])
+        if code is None:
+            self.settings.remove("lang")
+        else:
+            self.settings.setValue("lang", code)
         self.apply_texts()
         self.view.update()
+
+    def set_theme(self, mode):
+        self.theme = mode
+        self.settings.setValue("theme", mode)
+        self.apply_theme()
+        self.apply_texts()
+
+    def apply_theme(self):
+        dark = self.theme == "dark"
+        if self.theme == "system":
+            try:
+                import winreg
+                with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as key:
+                    dark = not bool(winreg.QueryValueEx(key, "AppsUseLightTheme")[0])
+            except (OSError, ImportError):
+                dark = QtWidgets.QApplication.styleHints().colorScheme() == QtCore.Qt.ColorScheme.Dark
+        if getattr(self, "_dark", None) == dark:
+            return
+        self._dark = dark
+        pal = QtGui.QPalette()
+        for role, col in [(QtGui.QPalette.Window, "#182433" if dark else "#edf2f7"),
+                          (QtGui.QPalette.WindowText, "#f1f5f9" if dark else "#142333"),
+                          (QtGui.QPalette.Base, "#172231" if dark else "#ffffff"),
+                          (QtGui.QPalette.Text, "#f1f5f9" if dark else "#142333"),
+                          (QtGui.QPalette.Button, "#253345" if dark else "#ffffff"),
+                          (QtGui.QPalette.ButtonText, "#f1f5f9" if dark else "#142333"),
+                          (QtGui.QPalette.Highlight, "#ed8a24")]:
+            pal.setColor(role, QtGui.QColor(col))
+        for role in (QtGui.QPalette.WindowText, QtGui.QPalette.Text, QtGui.QPalette.ButtonText):
+            pal.setColor(QtGui.QPalette.Disabled, role, QtGui.QColor("#8795a3"))
+        QtWidgets.QApplication.setPalette(pal)
+        self.view.update()
+
+    def apply_controls(self):
+        ready = self.view.data is not None
+        for b, key in self.tr_buttons:
+            b.setEnabled(ready or key in ("log", "folder") or (key == "record" and self.writer is not None))
+        self.btn_area.setStyleSheet("background: #ed8a24; color: black" if self.view.area_mode else "")
+        self.btn_range.setStyleSheet("background: #ed8a24; color: black" if self.high_range else "")
 
     def apply_texts(self):
         self.setWindowTitle(f"{APP_NAME} {VERSION} – {t('title')}")
         for b, key in self.tr_buttons:
             b.setText(t(key))
+            if key == "rotate":
+                b.setText(f"{t(key)} {self.view.rotation * 90}°")
+            if key == "palette":
+                b.setText(f"{t(key)}: {PALETTES[self.view.palette][0]}")
         if self.view.area_mode:
             self.btn_area.setText(t("area") + " ✓")
         if self.writer is not None:
             self.btn_rec.setText(t("stop"))
         if self.high_range:
-            self.btn_range.setText(t("range_high_btn"))
-        self.hint.setText(t("hint"))
-        for code, b in self.flag_buttons.items():
-            b.setIcon(QtGui.QIcon(flag_pixmap(code, selected=(code == LANG))))
+            self.btn_range.setText(t("range_high"))
+        self.hint.setText(t("connect_hint") if self.view.data is None else t("hint"))
+        self.lang_button.setText(FLAGS[LANG])
+        self.lang_button.setToolTip(t("language"))
+        self.theme_button.setText("◐" if self.theme == "system" else "☾" if self.theme == "dark" else "☀")
+        self.theme_button.setToolTip(t("theme") + ": " + t("theme_" + self.theme))
+        self.settings_button.setToolTip(t("settings"))
+        self.logdock.setWindowTitle(t("log"))
+        self.banner.render(LANG)
+        self.apply_controls()
         if self.view.data is None and self.last_status_key:
-            self.on_status(self.last_status_key)
+            self.status.setText(t(self.last_status_key))
+            self.view.status_text = t(self.last_status_key) + "\n" + t("connect_hint")
+            self.view.update()
 
     # ---- zdarzenia z kamery
     def on_log(self, s):
@@ -587,11 +686,16 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.toggle_rec()
             self.view.data = self.view.area = self.view.hover = self.view.drag = None
         if self.view.data is None:
-            self.view.status_text = s
+            self.view.status_text = s + "\n" + t("connect_hint")
+            self.hint.setText(t("connect_hint"))
             self.view.update()
+        self.apply_controls()
 
     def on_frame(self, d):
+        first = self.view.data is None
         self.view.set_frame(d)
+        if first:
+            self.apply_texts()
         self.record_frame()
         self._n += 1
         now = time.time()
@@ -624,11 +728,14 @@ class MainWindow(QtWidgets.QMainWindow):
         self.view.area = None
         self.settings.setValue("rotation", self.view.rotation)
         self.statusBar().showMessage(t("rotate_msg", self.view.rotation * 90), 2000)
+        self.apply_texts()
+        self.view.update()
 
     def next_palette(self):
         self.view.palette = (self.view.palette + 1) % len(PALETTES)
         self.settings.setValue("palette", self.view.palette)
         self.statusBar().showMessage(PALETTES[self.view.palette][0], 2000)
+        self.apply_texts()
         self.view.update()
 
     def toggle_area(self):
@@ -636,6 +743,7 @@ class MainWindow(QtWidgets.QMainWindow):
         if not self.view.area_mode:
             self.view.area = None
         self.btn_area.setText(t("area") + (" ✓" if self.view.area_mode else ""))
+        self.apply_controls()
         self.view.update()
 
     def choose_emissivity(self):
@@ -650,7 +758,8 @@ class MainWindow(QtWidgets.QMainWindow):
     def toggle_range(self):
         self.high_range = not self.high_range
         self.worker.command("range_high" if self.high_range else "range_normal")
-        self.btn_range.setText(t("range_high_btn") if self.high_range else t("range"))
+        self.btn_range.setText(t("range_high") if self.high_range else t("range"))
+        self.apply_controls()
 
     def toggle_log(self):
         self.logdock.setVisible(not self.logdock.isVisible())
@@ -714,7 +823,9 @@ class MainWindow(QtWidgets.QMainWindow):
     def closeEvent(self, e):
         if self.writer is not None:
             self.toggle_rec()
-        self.worker.stop()
+        if self.worker.isRunning():
+            self.worker.stop()
+        self.banner.shutdown()
         super().closeEvent(e)
 
 
@@ -723,22 +834,19 @@ def main():
     ap.add_argument("--index", type=int, default=None)
     ap.add_argument("--test", type=int, default=0)
     ap.add_argument("--lang", default=None)
+    ap.add_argument("--no-camera", action="store_true", help="Do not enumerate or open camera devices (UI test only)")
     args = ap.parse_args()
     app = QtWidgets.QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     app.setStyle("Fusion")
-    pal = QtGui.QPalette()
-    for role, col in [(QtGui.QPalette.Window, "#202020"), (QtGui.QPalette.WindowText, "#eeeeee"),
-                      (QtGui.QPalette.Base, "#151515"), (QtGui.QPalette.Text, "#eeeeee"),
-                      (QtGui.QPalette.Button, "#3a3a3a"), (QtGui.QPalette.ButtonText, "#eeeeee"),
-                      (QtGui.QPalette.Highlight, "#f98e09")]:
-        pal.setColor(role, QtGui.QColor(col))
-    app.setPalette(pal)
     ico = os.path.join(HERE, "termo.ico")
     if os.path.exists(ico):
         app.setWindowIcon(QtGui.QIcon(ico))
     w = MainWindow(args)
     w.show()
+    timer = QtCore.QTimer(w)
+    timer.timeout.connect(w.apply_theme)
+    timer.start(800)
     sys.exit(app.exec())
 
 
