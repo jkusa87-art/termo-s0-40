@@ -23,44 +23,67 @@ jobs:
           SDKM=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -1)
           yes | "$SDKM" --licenses > /dev/null || true
           "$SDKM" 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.0.12077973' 'cmake;3.22.1'
+      - name: Test release credential selection using fake data
+        run: python3 -m unittest discover -s scripts -p 'test_configure_signing.py'
       - name: Configure existing Termo signing key
         if: github.event_name != 'pull_request' && (github.ref_name == 'main' || startsWith(github.ref_name, 'wydaj-v'))
         env:
-          KEYSTORE: ${{ secrets.TERMO_KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.TERMO_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.TERMO_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.TERMO_KEY_PASSWORD }}
-        run: |
-          set -eu
-          if [ -n "$KEYSTORE" ] && [ -n "$STORE_PASSWORD" ]; then
-            umask 077
-            printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/termo.jks"
-            printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$RUNNER_TEMP/termo.jks" "$STORE_PASSWORD" "${KEY_ALIAS:-termo}" "${KEY_PASSWORD:-$STORE_PASSWORD}" > android/keystore.properties
-          else
-            echo 'Dedicated Termo signing key unavailable; building debug only.'
-          fi
+          TERMO_KEYSTORE_BASE64: ${{ secrets.TERMO_KEYSTORE_BASE64 }}
+          TERMO_KEYSTORE_PASSWORD: ${{ secrets.TERMO_KEYSTORE_PASSWORD }}
+          TERMO_KEY_ALIAS: ${{ secrets.TERMO_KEY_ALIAS }}
+          TERMO_KEY_PASSWORD: ${{ secrets.TERMO_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          REQUIRE_RELEASE_SIGNING: ${{ startsWith(github.ref_name, 'wydaj-v') }}
+        run: python3 scripts/configure_signing.py
       - working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew testDebugUnitTest assembleDebug
           if [ -f keystore.properties ]; then ./gradlew assembleRelease; fi
-      - name: Compare release signing certificate
+      - name: Compare release signing certificate and upgrade identity
         id: signing
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -eu
+          set -euo pipefail
           if [ ! -f android/keystore.properties ]; then
             echo 'verified=false' >> "$GITHUB_OUTPUT"
             exit 0
           fi
           mkdir previous dist
-          gh release download --repo "$GITHUB_REPOSITORY" v0.5 --pattern 'TermoS040-*.apk' --dir previous
-          signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
-          old=$("$signer" verify --print-certs previous/*.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
-          new=$("$signer" verify --print-certs android/app/build/outputs/apk/release/app-release.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
-          test -n "$old" && test "$old" = "$new"
-          cp android/app/build/outputs/apk/release/app-release.apk dist/TermoS040-0.7.apk
+          gh release download --repo "$GITHUB_REPOSITORY" v0.5 --pattern 'TermoS040-0.5.apk' --dir previous
+          old_apk=previous/TermoS040-0.5.apk
+          new_apk=android/app/build/outputs/apk/release/app-release.apk
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/apksigner" verify --print-certs "$old_apk" > previous/cert.txt
+          "$tools/apksigner" verify --print-certs "$new_apk" > dist/cert.txt
+          old=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' previous/cert.txt)
+          new=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' dist/cert.txt)
+          test "$(grep -cE '^Signer #[0-9]+ certificate SHA-256 digest:' previous/cert.txt)" = 1
+          test "$(grep -cE '^Signer #[0-9]+ certificate SHA-256 digest:' dist/cert.txt)" = 1
+          if [ -z "$old" ] || [ "$old" != "$new" ]; then
+            echo 'Signing certificate differs from stable v0.5; publication blocked.' >&2
+            exit 1
+          fi
+          echo 'Production signing certificate matches stable v0.5.'
+          "$tools/aapt" dump badging "$old_apk" > previous/badging.txt
+          "$tools/aapt" dump badging "$new_apk" > dist/badging.txt
+          python3 - <<'PYCODE'
+          import re
+          from pathlib import Path
+          def package(path):
+              return re.search(r"^package: name='([^']+)' versionCode='([0-9]+)' versionName='([^']+)'", Path(path).read_text(), re.M).groups()
+          old_id, old_code, old_version = package("previous/badging.txt")
+          new_id, new_code, new_version = package("dist/badging.txt")
+          assert old_id == new_id == "pl.termo.s040"
+          assert old_version == "0.5" and new_version == "0.7"
+          assert int(new_code) > int(old_code)
+          print("Package identity, versionName and increasing versionCode verified.")
+          PYCODE
+          cp "$new_apk" dist/TermoS040-0.7.apk
           echo 'verified=true' >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
@@ -71,6 +94,9 @@ jobs:
         with:
           name: android-release
           path: dist/*.apk
+      - name: Remove runner-local signing files
+        if: always()
+        run: rm -f android/keystore.properties "$RUNNER_TEMP/termo.jks"
   windows:
     runs-on: windows-latest
     steps:
