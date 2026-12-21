@@ -18,6 +18,12 @@ adb install "$legacy"
 adb install "$candidate"
 adb shell pm path "$old" | grep '^package:'
 adb shell pm path "$new" | grep '^package:'
+# Isolated test devices have no physical camera. The legacy app requests CAMERA at
+# startup even with no USB device. Grant the declared runtime permission to this
+# emulator fixture only so we can actually observe both activities, without
+# altering either production APK or asking the user to bypass a prompt.
+adb shell pm grant "$old" android.permission.CAMERA
+adb shell pm grant "$new" android.permission.CAMERA
 describe() {
   adb shell dumpsys package "$1" | tr -d '\r'
 }
