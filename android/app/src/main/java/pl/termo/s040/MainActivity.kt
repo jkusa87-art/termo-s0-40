@@ -16,6 +16,7 @@ import android.graphics.ImageDecoder
 import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.view.View
 import android.widget.ImageView
 import android.widget.ScrollView
@@ -33,6 +34,7 @@ import android.view.Gravity
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
@@ -40,6 +42,9 @@ import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
+import android.annotation.TargetApi
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.text.SimpleDateFormat
@@ -77,6 +82,11 @@ class MainActivity : Activity() {
     private lateinit var emptyText: TextView
     private lateinit var retry: Button
     private lateinit var banner: PakerAds
+    private lateinit var exitFullscreen: Button
+    internal var fullscreen = false
+        private set
+    private var normalCutoutMode = 0
+    private var backCallback: Any? = null      // OnBackInvokedCallback (Android 13+), tylko w pelnym ekranie
     private var stateKey = "no_camera"
     private var theme = "system"
     private var active = false
@@ -89,7 +99,7 @@ class MainActivity : Activity() {
     private fun panel() = Color.parseColor(if (dark()) "#172231" else "#edf2f7")
     private fun circle(color: Int, radius: Int = 18) = GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
     private fun dialog() = AlertDialog.Builder(this, if (dark()) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
-    private fun page() { try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://jkusa87-art.github.io/?app=termo-s0-40#narzedzia"))) } catch (_: Exception) {} }
+    private fun page() { try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://pakersoft.com/?app=termo-s0-40#narzedzia"))) } catch (_: Exception) {} }
 
     private val logLines = ArrayDeque<String>()
 
@@ -174,12 +184,13 @@ class MainActivity : Activity() {
             btn("snapshot") { saveSnapshot() },
             btn("range") { toggleRange() },
             btn("log") { logView.visibility = if (logView.visibility == View.VISIBLE) View.GONE else View.VISIBLE; applyTexts() },
+            btn("fullscreen") { enterFullscreen(true) },
         )
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             for (pair in all.chunked(2)) addView(LinearLayout(this@MainActivity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                for (b in pair) addView(b, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+                orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false   // rowne przyciski przy dwoch liniach tekstu
+                for (b in pair) addView(b, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
                 if (pair.size == 1) addView(View(this@MainActivity), LinearLayout.LayoutParams(0, 1, 1f))
             })
         }
@@ -203,10 +214,17 @@ class MainActivity : Activity() {
             addView(emptyText, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
             addView(retry, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         }
+        exitFullscreen = Button(this).apply {
+            tag = "exitFullscreen"; text = "✕"; isAllCaps = false; setTextSize(18f); setTextColor(Color.WHITE)
+            minHeight = 0; minimumHeight = 0; minWidth = 0; minimumWidth = 0; setPadding(0, 0, 0, 0); stateListAnimator = null
+            background = circle(Color.argb(150, 0, 0, 0), 22); visibility = View.GONE
+            setOnClickListener { enterFullscreen(false) }
+        }
         val left = FrameLayout(this).apply {
             addView(view, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             addView(empty, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             addView(logView, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.TOP))
+            addView(exitFullscreen, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP or Gravity.LEFT))
         }
         val main = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -233,16 +251,54 @@ class MainActivity : Activity() {
             addView(header, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
             addView(main, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
             addView(status, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-            addView(banner.bar, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            addView(banner.bar, LinearLayout.LayoutParams(MATCH_PARENT, dp(PakerAds.HEIGHT)))
         }
         applyTexts(); applyTheme()
         root.setOnApplyWindowInsetsListener { v, ins ->
             val b = ins.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-            v.setPadding(b.left, b.top, b.right, b.bottom)
+            if (fullscreen) v.setPadding(0, 0, 0, 0) else v.setPadding(b.left, b.top, b.right, b.bottom)
+            val cut = ins.getInsets(WindowInsets.Type.displayCutout())
+            view.insetRight = cut.right
+            (exitFullscreen.layoutParams as FrameLayout.LayoutParams).let {
+                it.leftMargin = cut.left + dp(16); it.topMargin = cut.top + dp(12); exitFullscreen.layoutParams = it
+            }
             ins
         }
         setContentView(root)
     }
+    /** Sam obraz na calym ekranie. Wyjscie: przycisk ✕ albo systemowe Wstecz. */
+    internal fun enterFullscreen(on: Boolean) {
+        if (fullscreen == on) return
+        fullscreen = on
+        view.fill = on
+        val other = if (on) View.GONE else View.VISIBLE
+        header.visibility = other; side.visibility = other; status.visibility = other
+        exitFullscreen.visibility = if (on) View.VISIBLE else View.GONE
+        banner.suspended = on
+        val a = window.attributes
+        if (on) normalCutoutMode = a.layoutInDisplayCutoutMode
+        a.layoutInDisplayCutoutMode = if (on) WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS else normalCutoutMode
+        window.attributes = a
+        window.insetsController?.let {
+            it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            if (on) it.hide(WindowInsets.Type.systemBars()) else it.show(WindowInsets.Type.systemBars())
+        }
+        if (Build.VERSION.SDK_INT >= 33) catchBack(on)
+        root.requestApplyInsets()
+    }
+
+    @TargetApi(33)
+    private fun catchBack(on: Boolean) {
+        (backCallback as? OnBackInvokedCallback)?.let { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) }
+        backCallback = null
+        if (on) backCallback = OnBackInvokedCallback { enterFullscreen(false) }
+            .also { onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, it) }
+    }
+
+    @Deprecated("Android 12-15; nowsze wersje uzywaja catchBack()")
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() { if (fullscreen) enterFullscreen(false) else super.onBackPressed() }
+
     private fun chooseLanguage() {
         val languages = I18n.Lang.entries
         val labels = arrayOf(I18n.t("language_system")) + languages.map { it.flag + " " + it.label }.toTypedArray()
@@ -280,7 +336,7 @@ class MainActivity : Activity() {
         (header.findViewWithTag<TextView>("appTitle")).setTextColor(ink())
         for (b in listOf(langButton, themeButton, settingsButton, retry)) { b.background = circle(surface()); b.setTextColor(ink()) }
         applyControls()
-        banner.render(dark(), I18n.lang.code)
+        banner.render(panel(), ink(), I18n.lang.code)
     }
 
     private fun applyControls() {
@@ -307,6 +363,7 @@ class MainActivity : Activity() {
         themeButton.text = if (theme == "system") "◐" else if (dark()) "☾" else "☀"; themeButton.contentDescription = I18n.t("theme") + ": " + I18n.t("theme_" + theme)
         settingsButton.text = "⚙"; settingsButton.contentDescription = I18n.t("settings")
         retry.text = I18n.t("retry")
+        exitFullscreen.contentDescription = I18n.t("fullscreen_exit")
         empty.visibility = if (ready) View.GONE else View.VISIBLE
         retry.visibility = if (stateKey == "waiting" || stateKey == "permission") View.GONE else View.VISIBLE
         if (!ready) {
@@ -314,7 +371,7 @@ class MainActivity : Activity() {
             status.text = I18n.t(stateKey)
         }
         applyControls()
-        banner.render(dark(), I18n.lang.code)
+        banner.render(panel(), ink(), I18n.lang.code)
     }
 
     private fun rotate() {
@@ -494,7 +551,7 @@ class MainActivity : Activity() {
     }
 
     private fun recordFrame() {
-        val k = Recorder.H.toFloat() / view.height.coerceAtLeast(1)
+        val k = Recorder.H.toFloat() / view.captureHeight
         recorder.frame { c ->
             c.drawColor(Color.BLACK)
             view.drawContent(c, Recorder.W, Recorder.H, k, showStatus = true)
@@ -509,7 +566,7 @@ class MainActivity : Activity() {
         val name = stamp()
         val w = 1600; val h = 900
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        Canvas(out).apply { drawColor(Color.BLACK); view.drawContent(this, w, h, h.toFloat() / view.height.coerceAtLeast(1), showStatus = true) }
+        Canvas(out).apply { drawColor(Color.BLACK); view.drawContent(this, w, h, h.toFloat() / view.captureHeight, showStatus = true) }
         val cv = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, "$name.png")
             put(MediaStore.Images.Media.MIME_TYPE, "image/png")

@@ -46,7 +46,44 @@ class TestUi(unittest.TestCase):
         finally:
             w.close()
 
+    def test_fullscreen_and_banner(self):
+        import numpy as np
+        w = MainWindow(SimpleNamespace(test=0, index=None, lang='pl', no_camera=True))
+        try:
+            w.show()
+            self.app.processEvents()
+            w.enter_fullscreen(True)
+            self.assertFalse(w.fullscreen)       # bez obrazu nie ma pełnego ekranu
+            T = np.tile(np.linspace(20, 36, 256, dtype=np.float32), (192, 1))
+            w.view.set_frame({'T': T, 'raw': T.astype(np.uint16)})
+            w.apply_controls()
+            before = w.view.render_image(1600, 900)
+            w.enter_fullscreen(True)
+            self.app.processEvents()
+            self.assertEqual(w.view.size(), w.size())
+            shot = w.view.grab()
+            self.assertEqual(w.view.dst, QtCore.QRectF(w.view.rect()))
+            self.assertEqual(w.view._to_img(QtCore.QPointF(w.view.width() - 1, w.view.height() - 1), False), (255, 191))
+            w.banner.received(w.banner.item, b'')
+            self.assertFalse(w.banner.isVisible())
+            self.assertEqual(before, w.view.render_image(1600, 900))   # zrzut nie zależy od pełnego ekranu
+            out = os.environ.get('TERMO_SHOTS')
+            if out:
+                shot.save(os.path.join(out, 'win_full.png'))
+            w.enter_fullscreen(False)
+            self.app.processEvents()
+            self.assertTrue(w.banner.isVisible() and w.head.isVisible() and w.scroll.isVisible())
+            self.assertFalse(w.exit_button.isVisible())
+            self.assertEqual(w.banner.height(), 48)
+            self.assertFalse(w.banner.icon.isNull())
+            if out:
+                w.grab().save(os.path.join(out, 'win_normal.png'))
+        finally:
+            w.close()
+
     def test_catalog(self):
+        self.assertTrue(safe('https://pakersoft.com/banners.json'))
+        self.assertFalse(safe('https://pakersoft.com.evil.test/'))
         self.assertFalse(safe('https://jkusa87-art.github.io.evil.test/'))
         self.assertFalse(safe('http://jkusa87-art.github.io/'))
         self.assertTrue(safe('https://jkusa87-art.github.io/?app=paker#pliki'))

@@ -25,8 +25,8 @@ from termo_ui import LANGS, LANG_NAMES, FLAGS, UI, resolve
 from paker_ads import PakerBanner
 
 APP_NAME = "Termo S0-40 by Paker"
-PAGE = "https://jkusa87-art.github.io/?app=termo-s0-40#narzedzia"
-VERSION = "0.7"
+PAGE = "https://pakersoft.com/?app=termo-s0-40#narzedzia"
+VERSION = "0.8"
 ROWS_META = 4
 # rozmiar ramki (szer, wys z liniami danych) -> rozmiary, dla których ht301_hacklib ma parametry
 FRAME_SIZES = {(240, 184), (256, 196), (384, 292), (640, 516)}
@@ -303,6 +303,13 @@ class ThermalView(QtWidgets.QWidget):
         self.motion.setScaledSize(QtCore.QSize(96, 96))
         self.motion.frameChanged.connect(lambda _: self.update() if self.data is None else None)
         self.motion.start()
+        self.fill = False          # pełny ekran: obraz rozciągnięty na cały widok
+        self.capture_height = 0    # wysokość zwykłego widoku: napisy w zrzucie/filmie nie zależą od pełnego ekranu
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        if not self.fill:
+            self.capture_height = self.height()
 
     # dane po obrocie
     def rotated(self):
@@ -368,7 +375,7 @@ class ThermalView(QtWidgets.QWidget):
             body = QtCore.QRect(14, self.height() // 2 + 5, max(1, self.width() - 28), max(1, self.height() // 2 - 5))
             p.drawText(body, QtCore.Qt.AlignHCenter | QtCore.Qt.AlignTop | QtCore.Qt.TextWordWrap, self.status_text or t("waiting"))
             return
-        self.dst = self.render_to(p, self.width(), self.height(), 1.0, False, hover=True)
+        self.dst = self.render_to(p, self.width(), self.height(), 1.0, False, hover=True, stretch=self.fill)
         p.end()
         if self.on_drawn:
             self.on_drawn()
@@ -376,7 +383,7 @@ class ThermalView(QtWidgets.QWidget):
     def palette_for_empty(self):
         return self.parentWidget().palette().color(QtGui.QPalette.Window)
 
-    def render_to(self, p, W, H, k, show_status, hover=False):
+    def render_to(self, p, W, H, k, show_status, hover=False, stretch=False):
         """Rysuje obraz z markerami na dowolnym QPainter (okno, zrzut, film). Zwraca prostokąt obrazu."""
         T, raw = self.rotated()
         h, w = T.shape
@@ -387,11 +394,14 @@ class ThermalView(QtWidgets.QWidget):
         aw, ah = W - bar_w, H - status_h
         s = min(aw / w, ah / h)
         dst = QtCore.QRectF((aw - w * s) / 2, (ah - h * s) / 2, w * s, h * s)
+        if stretch:
+            dst = QtCore.QRectF(0, 0, W, ah)
         p.drawImage(dst, self._image(T))
 
         def scr(x, y, c=0.5):
             return QtCore.QPointF(dst.left() + (x + c) * dst.width() / w, dst.top() + (y + c) * dst.height() / h)
 
+        label_right = W - bar_w if stretch else dst.right()    # etykiety nie wchodzą na skalę kolorów
         font = QtGui.QFont("Segoe UI", max(7, int(11 * k)))
         font.setBold(True)
         p.setFont(font)
@@ -400,8 +410,8 @@ class ThermalView(QtWidgets.QWidget):
             fm = p.fontMetrics()
             tw = fm.horizontalAdvance(text)
             x, y = pt.x() + 10 * k, pt.y() - 10 * k
-            if x + tw > dst.right():
-                x = pt.x() - 10 * k - tw
+            if x + tw > label_right:
+                x = min(pt.x() - 10 * k, label_right) - tw
             if y - fm.ascent() < dst.top():
                 y = pt.y() + 10 * k + fm.ascent()
             path = QtGui.QPainterPath()
@@ -444,15 +454,23 @@ class ThermalView(QtWidgets.QWidget):
         bar = np.ascontiguousarray(cv2.cvtColor(bar, cv2.COLOR_BGR2RGB))
         qbar = QtGui.QImage(bar.data, 1, 256, bar.strides[0], QtGui.QImage.Format_RGB888).copy()
         bx = W - bar_w + 8 * k
-        p.drawImage(QtCore.QRectF(bx, dst.top(), 16 * k, dst.height()), qbar)
+        bar_rect = dst.adjusted(0, 16 * k, 0, -16 * k) if stretch else dst
+        p.drawImage(QtCore.QRectF(bx, bar_rect.top(), 16 * k, bar_rect.height()), qbar)
         small = QtGui.QFont("Segoe UI", max(6, int(9 * k)))
         p.setFont(small)
         p.setPen(QtCore.Qt.white)
         for i in range(5):
             f = i / 4
-            y = dst.top() + f * dst.height()
-            y = min(max(y + 4 * k, dst.top() + 10 * k), dst.bottom())
-            p.drawText(QtCore.QPointF(bx + 20 * k, y), f"{tmax - f * (tmax - tmin):.1f}")
+            y = bar_rect.top() + f * bar_rect.height()
+            y = min(max(y + 4 * k, bar_rect.top() + 10 * k), bar_rect.bottom())
+            value = f"{tmax - f * (tmax - tmin):.1f}"
+            if stretch:              # skala leży na obrazie - czarny obrys dla czytelności
+                path = QtGui.QPainterPath()
+                path.addText(bx + 20 * k, y, small, value)
+                p.strokePath(path, QtGui.QPen(QtCore.Qt.black, 3 * k))
+                p.fillPath(path, QtCore.Qt.white)
+            else:
+                p.drawText(QtCore.QPointF(bx + 20 * k, y), value)
         if show_status:
             p.setFont(QtGui.QFont("Segoe UI", max(7, int(10 * k))))
             p.drawText(QtCore.QPointF(8 * k, H - 8 * k), self.status_text)
@@ -462,7 +480,7 @@ class ThermalView(QtWidgets.QWidget):
         img = QtGui.QImage(W, H, QtGui.QImage.Format_RGB888)
         img.fill(QtCore.Qt.black)
         p = QtGui.QPainter(img)
-        k = H / max(self.height(), 1)
+        k = H / max(self.capture_height or self.height(), 1)
         self.render_to(p, W, H, k, show_status)
         p.end()
         return img
@@ -497,12 +515,12 @@ class MainWindow(QtWidgets.QMainWindow):
         side = QtWidgets.QWidget()
         grid = QtWidgets.QGridLayout(side)
         self.tr_buttons = []
-        def btn(key, fn, r, c):
+        def btn(key, fn, r, c, span=1):
             b = QtWidgets.QPushButton()
             self.tr_buttons.append((b, key))
             b.setMinimumHeight(38)
             b.clicked.connect(lambda checked=False: fn())
-            grid.addWidget(b, r, c)
+            grid.addWidget(b, r, c, 1, span)
             return b
         btn("shutter", lambda: self.worker.command("shutter"), 0, 0)
         btn("rotate", self.rotate, 0, 1)
@@ -514,15 +532,19 @@ class MainWindow(QtWidgets.QMainWindow):
         self.btn_range = btn("range", self.toggle_range, 3, 1)
         btn("log", self.toggle_log, 4, 0)
         btn("folder", lambda: os.startfile(self.pic_dir) if os.path.isdir(self.pic_dir) else None, 4, 1)
-        grid.setRowStretch(5, 1)
+        btn("fullscreen", lambda: self.enter_fullscreen(True), 5, 0, 2)
+        grid.setRowStretch(6, 1)
         self.hint = hint = QtWidgets.QLabel()
         hint.setStyleSheet("color: #aaa")
-        grid.addWidget(hint, 6, 0, 1, 2)
+        hint.setWordWrap(True)
+        grid.addWidget(hint, 7, 0, 1, 2)
 
         central = QtWidgets.QWidget()
         layout = QtWidgets.QVBoxLayout(central)
         layout.setContentsMargins(8, 8, 8, 4)
-        head = QtWidgets.QHBoxLayout()
+        self.head = QtWidgets.QWidget()
+        head = QtWidgets.QHBoxLayout(self.head)
+        head.setContentsMargins(0, 0, 0, 0)
         self.brand = QtWidgets.QLabel(APP_NAME)
         self.brand.setStyleSheet("font-weight: 700; font-size: 15px")
         head.addWidget(self.brand, 1)
@@ -537,7 +559,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.lang_button.clicked.connect(self.choose_language)
         self.theme_button.clicked.connect(self.choose_theme)
         self.settings_button.clicked.connect(self.choose_settings)
-        layout.addLayout(head)
+        layout.addWidget(self.head)
         content = QtWidgets.QHBoxLayout()
         content.addWidget(self.view, 1)
         scroll = QtWidgets.QScrollArea()
@@ -546,6 +568,17 @@ class MainWindow(QtWidgets.QMainWindow):
         scroll.setMinimumWidth(250)
         scroll.setMaximumWidth(360)
         content.addWidget(scroll)
+        self.scroll = scroll
+        self.fullscreen = False
+        self.exit_button = QtWidgets.QToolButton(self.view)
+        self.exit_button.setText("✕")
+        self.exit_button.setFixedSize(44, 44)
+        self.exit_button.move(16, 12)
+        self.exit_button.setStyleSheet("QToolButton { background: rgba(0,0,0,150); color: white; border: none; border-radius: 22px; font-size: 18px; }")
+        self.exit_button.clicked.connect(lambda: self.enter_fullscreen(False))
+        self.exit_button.hide()
+        QtGui.QShortcut(QtGui.QKeySequence("F11"), self, activated=lambda: self.enter_fullscreen(not self.fullscreen))
+        QtGui.QShortcut(QtGui.QKeySequence("Esc"), self, activated=lambda: self.enter_fullscreen(False))
         layout.addLayout(content, 1)
         self.banner = PakerBanner(self.settings, t, online=not self.test_no_camera)
         layout.addWidget(self.banner)
@@ -575,6 +608,31 @@ class MainWindow(QtWidgets.QMainWindow):
         self.worker.log.connect(self.on_log)
         if not self.test_no_camera:
             self.worker.start()
+
+    # ---- pełny ekran
+    def enter_fullscreen(self, on):
+        """Sam obraz na całym ekranie. Wyjście: przycisk ✕, Esc albo F11."""
+        if on == self.fullscreen or (on and self.view.data is None):
+            return
+        self.fullscreen = on
+        self.view.fill = on
+        if on:
+            self._was_maximized = self.isMaximized()
+            self._log_visible = self.logdock.isVisible()
+        self.head.setVisible(not on)
+        self.scroll.setVisible(not on)
+        self.statusBar().setVisible(not on)
+        self.logdock.setVisible(not on and self._log_visible)
+        self.banner.suspend(on)
+        self.exit_button.setVisible(on)
+        self.centralWidget().layout().setContentsMargins(*((0, 0, 0, 0) if on else (8, 8, 8, 4)))
+        if on:
+            self.showFullScreen()
+        elif self._was_maximized:
+            self.showMaximized()
+        else:
+            self.showNormal()
+        self.view.update()
 
     # ---- język
     def _menu(self, button, options):
@@ -665,6 +723,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.theme_button.setText("◐" if self.theme == "system" else "☾" if self.theme == "dark" else "☀")
         self.theme_button.setToolTip(t("theme") + ": " + t("theme_" + self.theme))
         self.settings_button.setToolTip(t("settings"))
+        self.exit_button.setToolTip(t("fullscreen_exit") + " (Esc)")
         self.logdock.setWindowTitle(t("log"))
         self.banner.render(LANG)
         self.apply_controls()

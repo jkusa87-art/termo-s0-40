@@ -35,6 +35,7 @@ już tylko aplikacje 64-bitowe (np. Pixel 9a). Dlatego powstała ta aplikacja �
 - **Emisyjność** – wybór materiału (skóra, farba, beton, drewno, metal…),
 - **Migawka** (kalibracja), **Zakres** normalny (-20…120 °C) / wysoki (-20…450 °C),
 - **Zrzut** – PNG z temperaturami do *Pictures/Termo* (+ surowa klatka do analizy),
+- **Pełny ekran** – sam obraz rozciągnięty na cały ekran; wyjście: ✕ albo Wstecz (Windows: F11, Esc),
 - **Nagraj** – film MP4 1280×720 do *Movies/Termo*.
 
 ![Obszar i nagrywanie](docs/android_obszar_nagrywanie.png)
@@ -212,13 +213,17 @@ on a **Google Pixel 9a with Android 16** ("UnknowDevice"), and the older 32-bit 
 - GitHub Actions buduje obie platformy. Dla nowej tożsamości Android do publikacji potrzebny jest **wspólny klucz Paker**. W ustawieniach Actions użyj sekretów ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, opcjonalnie ANDROID_KEY_ALIAS i ANDROID_KEY_PASSWORD. Certyfikat jest porównywany z przypiętym produkcyjnym APK QR by Paker 1.1.12; podpis historycznego pakietu v0.5 pozostaje odrębny. Nie umieszczaj kluczy w repozytorium.
 - Niepodpisany testowy APK nie służy do aktualizacji wersji produkcyjnej.
 
+## 0.8
+- Przycisk **Pełny ekran** na Androidzie i w Windows. Obraz jest rozciągany bez zachowania proporcji; pomiary, zrzuty i nagrania pozostają bez zmian.
+- Baner zgodny ze wspólnym standardem (48 px, ikona, wyśrodkowana treść, przycisk w ramce). Katalog jest pobierany z `pakersoft.com`, bo stary adres przekierowuje; ikony są też wbudowane w program.
+
 ## 0.7 – PS-007 (wersja robocza)
 - Wspólny nagłówek, wybór 14 języków, motyw systemowy/jasny/ciemny. Nazwa z centralnego katalogu: **Termo S0-40 by Paker**.
 - Ikony pochodzą z centralnych plików `img/termo-s0-40-original-f01.png` oraz `img/termo-s0-40-original-anim.webp`, nie z nowych, ręcznie rysowanych grafik. Wbudowany katalog banerów jest migawką centralnego `banners.json`; aktualizacja asynchroniczna pobiera wyłącznie publiczny katalog i jego grafiki. Baner nie przekazuje klatek, pomiarów, identyfikatorów urządzeń ani zapisów. Brak internetu nie blokuje działania kamery.
 - Przy braku ważnej klatki podgląd pokazuje wyraźny stan USB, a funkcje zależne od pomiaru lub obrazu są nieaktywne. Na Androidzie przycisk połączenia prowadzi do wymaganej zgody systemowej; diagnostyczny dziennik pozostaje dostępny lokalnie.
 - Nie zmieniono protokołu USB, algorytmu obliczania temperatur ani formatu zapisanych plików. Windows nadal używa dotychczasowej paczki ZIP. Android ma nową tożsamość opisaną powyżej; nie jest aktualizacją pakietu v0.5. Fizyczne połączenie USB i kalibracja nie były testowane w tym wydaniu.
 - Lokalne testy obliczeń Python; testy jednostkowe Android i testy rzeczywistych widżetów Qt w CI bez dostępu do kamery. Oddzielny przebieg emulatora Android 36 sprawdza widok bez kamery, przyciski, motywy, zmianę języka, orientację poziomą i zamykanie dialogu przez Wstecz. Nie są to testy sprzętowe. Teksty interfejsu i dialogów mają komplet 14 tłumaczeń, natomiast techniczne logi diagnostyczne i surowe komunikaty systemowe zachowują oryginalną treść. Tłumaczenia wymagają przeglądu językowego. Tryb poziomy Androida zachowany; orientację, powrót systemowy, pomiary, kalibrację, zapis plików, nagrywanie i zgodność aktualizacji trzeba sprawdzić na fizycznym urządzeniu przed wydaniem. Instalator NSIS nie dodany (dotychczasowy kontrakt ZIP).
-- Wydanie z gałęzi `wydaj-v0.7` może utworzyć wyłącznie draft po weryfikacji wspólnego certyfikatu Paker oraz odrębnej nowej tożsamości Android. Promocja do wydania stabilnego jest oddzielną bramką po rzeczywistych testach.
+- Wydanie z gałęzi `wydaj-v0.8` może utworzyć wyłącznie draft po weryfikacji wspólnego certyfikatu Paker oraz odrębnej nowej tożsamości Android. Promocja do wydania stabilnego jest oddzielną bramką po rzeczywistych testach.
 
 Standard: https://github.com/jkusa87-art/jkusa87-art.github.io/blob/main/STANDARD.md
 
