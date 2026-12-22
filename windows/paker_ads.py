@@ -7,7 +7,9 @@ from urllib.parse import urljoin, urlsplit
 from urllib.request import build_opener, HTTPRedirectHandler
 from PySide6 import QtCore, QtGui, QtWidgets
 
-SITE = "https://jkusa87-art.github.io/"
+# Obecny adres strony; stary (github.io) przekierowuje, a pobieranie celowo nie idzie za przekierowaniami.
+SITE = "https://pakersoft.com/"
+HOSTS = ("pakersoft.com", "jkusa87-art.github.io")
 ME = "termo-s0-40"
 HERE = Path(__file__).resolve().parent
 
@@ -15,7 +17,7 @@ HERE = Path(__file__).resolve().parent
 def safe(url):
     try:
         p = urlsplit(url)
-        return p.scheme == "https" and p.hostname == "jkusa87-art.github.io" and p.port in (None, 443) and p.username is None
+        return p.scheme == "https" and p.hostname in HOSTS and p.port in (None, 443) and p.username is None
     except ValueError:
         return False
 
@@ -58,8 +60,8 @@ class Fetch(QtCore.QThread):
         if item:
             try:
                 url = urljoin(SITE, item.get("icon", ""))
-                if urlsplit(url).path.lower().endswith(".png"):
-                    image = download(url, 200_000)
+                if safe(url) and urlsplit(url).path.lower().endswith(".png"):
+                    image = download(urljoin(SITE, urlsplit(url).path), 200_000)
             except Exception:
                 pass
         self.result.emit(item, image)
@@ -72,22 +74,29 @@ class PakerBanner(QtWidgets.QWidget):
         self.lang = "en"
         self.item = None
         self.icon = QtGui.QPixmap()
-        self.setMinimumHeight(48)
+        self.suspended = False       # pełny ekran: pasek ukryty także po pobraniu nowej listy
+        self.setFixedHeight(48)
         layout = QtWidgets.QHBoxLayout(self)
         layout.setContentsMargins(12, 4, 12, 4)
+        layout.setSpacing(10)
         self.image = QtWidgets.QLabel()
         self.image.setFixedSize(32, 32)
         self.title = QtWidgets.QLabel()
         self.title.setStyleSheet("font-weight: 600")
         self.sub = QtWidgets.QLabel()
-        self.sub.setWordWrap(True)
         self.open = QtWidgets.QPushButton()
+        self.open.setFixedHeight(28)
+        self.open.setCursor(QtCore.Qt.PointingHandCursor)
+        self.open.setStyleSheet("QPushButton { border: 2px solid #f08a24; border-radius: 13px; padding: 0 12px; font-weight: 700; background: transparent; }")
         self.open.clicked.connect(self.open_page)
-        for w, stretch in [(self.image, 0), (self.title, 0), (self.sub, 1), (self.open, 0)]:
-            layout.addWidget(w, stretch)
+        layout.addStretch(1)         # wyśrodkowana grupa, jak we wspólnym paker-ads.js
+        for w in (self.image, self.title, self.sub, self.open):
+            layout.addWidget(w)
+        layout.addStretch(1)
         turn = int(settings.value("bannerTurn", 0))
         settings.setValue("bannerTurn", turn + 1)
         self.item = pick(json.loads((HERE / "banners.json").read_text(encoding="utf-8")), turn)
+        self.icon = self.built_in(self.item)
         self.render()
         self.fetch = None
         if online:
@@ -95,15 +104,31 @@ class PakerBanner(QtWidgets.QWidget):
             self.fetch.result.connect(self.received)
             self.fetch.start()
 
+    @staticmethod
+    def built_in(item):
+        """Ikona z paczki programu - widoczna także bez internetu."""
+        name = (item or {}).get("id", "")
+        return QtGui.QPixmap(str(HERE / "banner" / f"{name}.png")) if name.replace("-", "").isalnum() else QtGui.QPixmap()
+
+    def suspend(self, on):
+        self.suspended = on
+        self.setVisible(self.item is not None and not on)
+
+    def paintEvent(self, event):
+        p = QtGui.QPainter(self)
+        p.fillRect(0, 0, self.width(), 1, QtGui.QColor(128, 128, 128, 90))
+
     def received(self, item, image):
         self.item = item
-        self.icon.loadFromData(image)
+        self.icon = QtGui.QPixmap()
+        if not image or not self.icon.loadFromData(image):
+            self.icon = self.built_in(item)
         self.render()
 
     def render(self, language=None):
         if language:
             self.lang = language
-        self.setVisible(self.item is not None)
+        self.setVisible(self.item is not None and not self.suspended)
         if not self.item:
             return
         def local(key):
@@ -111,7 +136,7 @@ class PakerBanner(QtWidgets.QWidget):
             return d.get(self.lang) or d.get("en", "")
         self.title.setText(local("titles"))
         self.sub.setText(local("text"))
-        self.open.setText(self.translate("open") + " ↗")
+        self.open.setText(self.translate("open"))
         self.image.setVisible(not self.icon.isNull())
         if not self.icon.isNull():
             self.image.setPixmap(self.icon.scaled(32, 32, QtCore.Qt.KeepAspectRatio, QtCore.Qt.SmoothTransformation))
