@@ -93,12 +93,23 @@ class TestUi(unittest.TestCase):
                           w.banner.title, w.banner.sub, w.banner.open, w.status):
                     r = QtCore.QRect(x.mapTo(w, QtCore.QPoint(0, 0)), x.size()).adjusted(8, 5, -8, -5)
                     light = [shot.pixelColor(i, j).lightness() for i in range(r.left(), r.right()) for j in range(r.top(), r.bottom())]
-                    ink = x.palette().color(x.foregroundRole()).lightness()
-                    self.assertGreater(ink, 200) if mode == 'dark' else self.assertLess(ink, 90)
-                    self.assertGreater(max(light) - min(light), 100, (mode, x.text()))
+                    if x.text():
+                        ink = x.palette().color(x.foregroundRole()).lightness()
+                        self.assertGreater(ink, 200) if mode == 'dark' else self.assertLess(ink, 90)
+                    self.assertGreater(max(light) - min(light), 100, (mode, x.toolTip() or x.text()))
                 out = os.environ.get('TERMO_SHOTS')
                 if out:
                     w.grab().save(os.path.join(out, f'win_{mode}.png'))
+            # Standard rodziny: koła 36 px, 8 px od góry, 12 px od prawej, od prawej ustawienia, tryb, język.
+            place = [QtCore.QRect(b.mapTo(w, QtCore.QPoint(0, 0)), b.size()) for b in (w.settings_button, w.theme_button, w.lang_button)]
+            self.assertEqual([(r.width(), r.height(), r.y()) for r in place], [(36, 36, 8)] * 3)
+            self.assertEqual([w.width() - r.x() - r.width() for r in place], [12, 56, 100])
+            flags = []
+            for code in LANGS:
+                w.set_language(code)
+                self.assertFalse(w.lang_button.text())
+                flags.append(bytes(w.lang_button.icon().pixmap(32, 32).toImage().constBits()))
+            self.assertEqual(len(set(flags)), 14)
             for log in (False, True):
                 w.logdock.setVisible(log)
                 self.app.processEvents()

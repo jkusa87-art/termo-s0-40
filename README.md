@@ -220,6 +220,8 @@ on a **Google Pixel 9a with Android 16** ("UnknowDevice"), and the older 32-bit 
 
 ## 0.9.1
 - Windows: w ciemnym motywie widać tytuł, przyciski języka i motywu oraz napisy na banerze. Baner leży na samym dole okna, pod paskiem stanu.
+- Windows: pasek w prawym górnym rogu według wspólnego standardu (flaga języka, tryb, ustawienia; koła 36 px).
+- Windows: instalator rodziny Paker `Termo-Windows.exe` (animowane powitanie, 14 języków, tryb cichy `/S`, klucz `PakerTermo`). Paczka ZIP zostaje jako wersja przenośna. CI instaluje, uruchamia, aktualizuje i odinstalowuje program w Windows.
 - Android: bez zmian w działaniu, tylko wspólny numer wersji.
 
 ## 0.9
