@@ -16,3 +16,5 @@ android/wydanie/
 windows/build/
 windows/dist/
 windows/*.spec
+windows/installer/*.exe
+windows/installer/uninstall-files.nsh
