@@ -218,6 +218,12 @@ on a **Google Pixel 9a with Android 16** ("UnknowDevice"), and the older 32-bit 
 - Obrazu na żywo nie ma: przeglądarki blokują stronom bezpośredni dostęp do kamer USB, a zwykły podgląd wideo nie gwarantuje surowych danych potrzebnych do pomiaru.
 - `web/tests/test_web.py` porównuje temperatury z `ht301_hacklib` i sprawdza stronę w Chromium. Klatki testowe są sztuczne.
 
+## 0.9.1
+- Windows: w ciemnym motywie widać tytuł, przyciski języka i motywu oraz napisy na banerze. Baner leży na samym dole okna, pod paskiem stanu.
+- Windows: pasek w prawym górnym rogu według wspólnego standardu (flaga języka, tryb, ustawienia; koła 36 px).
+- Windows: instalator rodziny Paker `Termo-Windows.exe` (animowane powitanie, 14 języków, tryb cichy `/S`, klucz `PakerTermo`). Paczka ZIP zostaje jako wersja przenośna. CI instaluje, uruchamia, aktualizuje i odinstalowuje program w Windows.
+- Android: bez zmian w działaniu, tylko wspólny numer wersji.
+
 ## 0.9
 - Android: **Udostępnij pomiar** zapisuje bieżącą klatkę z opisem jako jeden plik `.termo` w `Download/Termo` i pozwala go wysłać albo otworzyć na https://pakersoft.com/termo/. Format: surowa klatka uint16 LE, znacznik `\nTERMO1\n`, opis `klucz=wartość`.
 
@@ -231,7 +237,7 @@ on a **Google Pixel 9a with Android 16** ("UnknowDevice"), and the older 32-bit 
 - Przy braku ważnej klatki podgląd pokazuje wyraźny stan USB, a funkcje zależne od pomiaru lub obrazu są nieaktywne. Na Androidzie przycisk połączenia prowadzi do wymaganej zgody systemowej; diagnostyczny dziennik pozostaje dostępny lokalnie.
 - Nie zmieniono protokołu USB, algorytmu obliczania temperatur ani formatu zapisanych plików. Windows nadal używa dotychczasowej paczki ZIP. Android ma nową tożsamość opisaną powyżej; nie jest aktualizacją pakietu v0.5. Fizyczne połączenie USB i kalibracja nie były testowane w tym wydaniu.
 - Lokalne testy obliczeń Python; testy jednostkowe Android i testy rzeczywistych widżetów Qt w CI bez dostępu do kamery. Oddzielny przebieg emulatora Android 36 sprawdza widok bez kamery, przyciski, motywy, zmianę języka, orientację poziomą i zamykanie dialogu przez Wstecz. Nie są to testy sprzętowe. Teksty interfejsu i dialogów mają komplet 14 tłumaczeń, natomiast techniczne logi diagnostyczne i surowe komunikaty systemowe zachowują oryginalną treść. Tłumaczenia wymagają przeglądu językowego. Tryb poziomy Androida zachowany; orientację, powrót systemowy, pomiary, kalibrację, zapis plików, nagrywanie i zgodność aktualizacji trzeba sprawdzić na fizycznym urządzeniu przed wydaniem. Instalator NSIS nie dodany (dotychczasowy kontrakt ZIP).
-- Wydanie z gałęzi `wydaj-v0.9` może utworzyć wyłącznie draft po weryfikacji wspólnego certyfikatu Paker oraz odrębnej nowej tożsamości Android. Promocja do wydania stabilnego jest oddzielną bramką po rzeczywistych testach.
+- Wydanie z gałęzi `wydaj-v0.9.1` może utworzyć wyłącznie draft po weryfikacji wspólnego certyfikatu Paker oraz odrębnej nowej tożsamości Android. Promocja do wydania stabilnego jest oddzielną bramką po rzeczywistych testach.
 
 Standard: https://github.com/jkusa87-art/jkusa87-art.github.io/blob/main/STANDARD.md
 

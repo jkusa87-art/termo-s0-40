@@ -82,12 +82,11 @@ class PakerBanner(QtWidgets.QWidget):
         self.image = QtWidgets.QLabel()
         self.image.setFixedSize(32, 32)
         self.title = QtWidgets.QLabel()
-        self.title.setStyleSheet("font-weight: 600")
         self.sub = QtWidgets.QLabel()
         self.open = QtWidgets.QPushButton()
         self.open.setFixedHeight(28)
         self.open.setCursor(QtCore.Qt.PointingHandCursor)
-        self.open.setStyleSheet("QPushButton { border: 2px solid #f08a24; border-radius: 13px; padding: 0 12px; font-weight: 700; background: transparent; }")
+        self.set_ink("#142333")
         self.open.clicked.connect(self.open_page)
         layout.addStretch(1)         # wyśrodkowana grupa, jak we wspólnym paker-ads.js
         for w in (self.image, self.title, self.sub, self.open):
@@ -109,6 +108,12 @@ class PakerBanner(QtWidgets.QWidget):
         """Ikona z paczki programu - widoczna także bez internetu."""
         name = (item or {}).get("id", "")
         return QtGui.QPixmap(str(HERE / "banner" / f"{name}.png")) if name.replace("-", "").isalnum() else QtGui.QPixmap()
+
+    def set_ink(self, ink):
+        """Kolor napisów zgodny z motywem okna."""
+        self.title.setStyleSheet(f"font-weight: 600; color: {ink}")
+        self.sub.setStyleSheet(f"color: {ink}")
+        self.open.setStyleSheet(f"QPushButton {{ border: 2px solid #f08a24; border-radius: 13px; padding: 0 12px; font-weight: 700; background: transparent; color: {ink}; }}")
 
     def suspend(self, on):
         self.suspended = on
