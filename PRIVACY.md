@@ -6,3 +6,7 @@
 - Bez konta, reklam śledzących i statystyk.
 
 Kontakt: pakersoft@gmail.com
+
+# Privacy
+
+The camera picture and measurements are processed on your device and are not sent anywhere. Snapshots, recordings and measurements are saved only when you ask for it. The program goes online only for the list and icons of other Paker programs in the bottom bar (pakersoft.com) and works the same without the internet. No account, tracking ads or analytics.
