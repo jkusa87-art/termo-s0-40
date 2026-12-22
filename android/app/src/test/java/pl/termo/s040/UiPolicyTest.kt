@@ -5,7 +5,7 @@ import org.junit.Test
 
 class UiPolicyTest {
     @Test fun noFrameDisablesImageAndCameraActions() {
-        for (key in listOf("shutter", "rotate", "palette", "emissivity", "area", "record", "snapshot", "range")) {
+        for (key in listOf("shutter", "rotate", "palette", "emissivity", "area", "record", "snapshot", "range", "fullscreen")) {
             assertFalse(key, ControlPolicy.enabled(key, false, false))
             assertTrue(key, ControlPolicy.enabled(key, true, false))
         }

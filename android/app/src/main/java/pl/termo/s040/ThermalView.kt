@@ -32,6 +32,20 @@ class ThermalView(context: Context) : View(context) {
     var areaMode = false
         set(v) { field = v; if (!v) area = null; invalidate() }
     var statusText = ""
+    /** Pelny ekran: obraz rozciagniety na caly widok (bez zachowania proporcji), skala kolorow na obrazie. */
+    var fill = false
+        set(v) { field = v; invalidate() }
+    /** Wyciecie ekranu po prawej - skala kolorow omija je w pelnym ekranie. */
+    var insetRight = 0
+        set(v) { field = v; invalidate() }
+    /** Wysokosc zwyklego widoku: wielkosc napisow w zrzucie i filmie nie zalezy od pelnego ekranu. */
+    var captureHeight = 1
+        private set
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (!fill || captureHeight <= 1) captureHeight = h.coerceAtLeast(1)
+    }
 
     private var touch: Pair<Int, Int>? = null
     private var area: IntArray? = null      // x0,y0,x1,y1 w sensorze (wlacznie)
@@ -41,6 +55,7 @@ class ThermalView(context: Context) : View(context) {
     var onFrameDrawn: (() -> Unit)? = null
 
     private val dst = RectF()          // obraz na ekranie (do dotyku)
+    private var labelRight = 0f        // etykiety nie wchodza na skale kolorow
     private val dd = RectF()           // obraz na aktualnie rysowanym plotnie
     private val barPaint = Paint()
     private val bmpPaint = Paint(Paint.FILTER_BITMAP_FLAG)
@@ -146,13 +161,13 @@ class ThermalView(context: Context) : View(context) {
 
     // ---------- rysowanie ----------
     @Synchronized override fun onDraw(c: Canvas) {
-        drawContent(c, width, height, 1f, showStatus = false)
+        drawContent(c, width, height, 1f, showStatus = false, stretch = fill)
         dst.set(dd)
         if (frame != null) onFrameDrawn?.invoke()
     }
 
     /** Rysuje caly obraz na dowolnym plotnie (ekran, film, zrzut). [k] skaluje napisy. */
-    @Synchronized fun drawContent(c: Canvas, w: Int, h: Int, k: Float, showStatus: Boolean) {
+    @Synchronized fun drawContent(c: Canvas, w: Int, h: Int, k: Float, showStatus: Boolean, stretch: Boolean = false) {
         val f = frame ?: return
         val bmp = bitmap ?: return
         val statusH = if (showStatus) 26 * dp * k else 0f
@@ -161,7 +176,9 @@ class ThermalView(context: Context) : View(context) {
         val availH = h - statusH
         val scale = min(availW / bmp.width, availH / bmp.height)
         val bw = bmp.width * scale; val bh = bmp.height * scale
-        dd.set((availW - bw) / 2, (availH - bh) / 2, (availW - bw) / 2 + bw, (availH - bh) / 2 + bh)
+        if (stretch) dd.set(0f, 0f, w.toFloat(), availH)
+        else dd.set((availW - bw) / 2, (availH - bh) / 2, (availW - bw) / 2 + bw, (availH - bh) / 2 + bh)
+        labelRight = if (stretch) w - barW - 8 * dp * k - insetRight else dd.right
         c.drawBitmap(bmp, null, dd, bmpPaint)
 
         fun pt(idx: Int) = (idx % f.width) to (idx / f.width)
@@ -173,7 +190,9 @@ class ThermalView(context: Context) : View(context) {
 
         // pasek kolorow
         val pal = Palettes.tables[palette]
-        val bx = w - barW + 6 * dp * k; val top = dd.top; val bot = dd.bottom
+        val pad = if (stretch) 20 * dp * k else 0f      // zaokraglone rogi ekranu
+        val bx = w - barW + 6 * dp * k - (if (stretch) 8 * dp * k + insetRight else 0f)
+        val top = dd.top + pad; val bot = dd.bottom - pad
         val steps = 128
         for (i in 0 until steps) {
             barPaint.color = pal[255 - i * 255 / (steps - 1)]
@@ -186,6 +205,10 @@ class ThermalView(context: Context) : View(context) {
             val frac = j / 4f
             val t = f.tMax - frac * (f.tMax - f.tMin)
             val y = (top + (bot - top) * frac).coerceIn(top + small, bot)
+            if (stretch) {
+                outline.textSize = small; outline.strokeWidth = 3 * dp * k
+                c.drawText("%.1f".format(t), bx + 16 * dp * k, y, outline)
+            }
             c.drawText("%.1f".format(t), bx + 16 * dp * k, y, text)
         }
         if (showStatus && statusText.isNotEmpty()) {
@@ -204,7 +227,7 @@ class ThermalView(context: Context) : View(context) {
         text.textSize = 15 * dp * k; outline.textSize = text.textSize; outline.strokeWidth = 4 * dp * k
         val tw = text.measureText(s)
         var tx = x0 + r; var ty = y0 - r
-        if (tx + tw > dd.right) tx = x0 - r - tw
+        if (tx + tw > labelRight) tx = min(x0 - r, labelRight) - tw
         if (ty - text.textSize < dd.top) ty = y0 + r + text.textSize
         text.color = color
         c.drawText(s, tx, ty, outline); c.drawText(s, tx, ty, text)
@@ -235,7 +258,7 @@ class ThermalView(context: Context) : View(context) {
         text.color = Color.GREEN
         val s = "%s %.1f  %s %.1f  %s %.1f°C".format(I18n.t("max"), mx, I18n.t("min"), mn, I18n.t("avg"), sum / n)
         val tw = text.measureText(s)
-        val tx = l.coerceAtMost(dd.right - tw).coerceAtLeast(dd.left)
+        val tx = l.coerceAtMost(labelRight - tw).coerceAtLeast(dd.left)
         val ty = if (t - 6 * dp * k - text.textSize > dd.top) t - 6 * dp * k else b + text.textSize + 4 * dp * k
         c.drawText(s, tx, ty, outline); c.drawText(s, tx, ty, text)
     }
