@@ -27,7 +27,7 @@ class FullscreenTest {
         val raw = IntArray(w * h) { (it % w) * 16 + (it / w) }
         val lut = FloatArray(16384) { 20f + it / 256f }
         return ThermalFrame(w, h, raw, lut, 25.0, 25.0, 25.0, 0.98f, 1, 25f, 25f, raw.min(), raw.max(),
-            raw.indices.minBy { raw[it] }, raw.indices.maxBy { raw[it] }, ShortArray(0), 1.0, 0.0)
+            raw.indices.minBy { raw[it] }, raw.indices.maxBy { raw[it] }, ShortArray(w * (h + 4)) { (it * 7).toShort() }, 1.0, 0.0)
     }
 
     private fun settle() { InstrumentationRegistry.getInstrumentation().waitForIdleSync(); SystemClock.sleep(1500) }
@@ -50,6 +50,24 @@ class FullscreenTest {
         assertTrue(root.findViewWithTag<View>("settings").isShown)
         assertTrue(root.findViewWithTag<View>("cameraStatus").isShown)
         assertFalse(root.findViewWithTag<View>("exitFullscreen").isShown)
+    }
+
+    @Test fun measurementIsSavedToPublicDownloads() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { a ->
+                val f = frame()
+                val uri = a.exportMeasurement(f, "termo_test")
+                assertNotNull(uri)
+                try {
+                    val bytes = a.contentResolver.openInputStream(uri!!)!!.use { it.readBytes() }
+                    val n = f.source.size * 2
+                    assertEquals(f.source[1], (bytes[2].toInt() and 0xFF or (bytes[3].toInt() shl 8)).toShort())
+                    val tail = String(bytes, n, bytes.size - n, Charsets.UTF_8)
+                    assertTrue(tail, tail.startsWith(MeasurementFile.MAGIC + "kamera="))
+                    assertTrue(tail, tail.contains("zakresM=1.000") && tail.contains("obrot="))
+                } finally { a.contentResolver.delete(uri!!, null, null) }
+            }
+        }
     }
 
     @Test fun imageCoversWholeScreenAndBackRestoresLayout() {
