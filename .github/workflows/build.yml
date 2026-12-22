@@ -59,7 +59,7 @@ jobs:
           mkdir dist
           new_apk=android/app/build/outputs/apk/release/app-release.apk
           bash scripts/verify_migration_apks.sh previous/TermoS040-0.5.apk reference/QR-Android.apk "$new_apk"
-          cp "$new_apk" dist/TermoS040-Paker-0.9.3.apk
+          cp "$new_apk" dist/TermoS040-Paker-0.9.4.apk
           echo 'verified=true' >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
@@ -86,7 +86,7 @@ jobs:
           python -m unittest discover -s tests
           python -m py_compile termo_app.py thermal_validation.py ../python/ht301_hacklib-master/ht301_hacklib.py
           python -m PyInstaller --noconfirm --clean --windowed --onedir --name TermoS040 --icon termo.ico --add-data "termo.ico;." --add-data "termo_logo.png;." --add-data "termo_motion.webp;." --add-data "banners.json;." --add-data "banner;banner" --paths "../python/ht301_hacklib-master" termo_app.py
-          Compress-Archive -Path dist/TermoS040 -DestinationPath dist/TermoS040-0.9.3-windows.zip
+          Compress-Archive -Path dist/TermoS040 -DestinationPath dist/TermoS040-0.9.4-windows.zip
       - name: Family installer (NSIS), then real install, start, update and uninstall
         shell: pwsh
         run: |
@@ -95,11 +95,11 @@ jobs:
           node windows/installer/generate-uninstall.js
           if ($LASTEXITCODE -ne 0) { throw "manifest failed" }
           Push-Location windows/installer
-          & $makensis /WX /DVERSION=0.9.3 termo.nsi
+          & $makensis /WX /DVERSION=0.9.4 termo.nsi
           if ($LASTEXITCODE -ne 0) { throw "makensis failed" }
           Pop-Location
           Copy-Item windows/installer/Termo-Windows.exe windows/dist/
-          & windows/tests/installer.ps1 -Setup (Resolve-Path windows/dist/Termo-Windows.exe) -Version 0.9.3
+          & windows/tests/installer.ps1 -Setup (Resolve-Path windows/dist/Termo-Windows.exe) -Version 0.9.4
       - uses: actions/upload-artifact@v4
         with:
           name: windows-release
@@ -194,8 +194,8 @@ jobs:
           gh release download --repo "$GITHUB_REPOSITORY" v0.5 --pattern TermoS040-0.5.apk --dir previous
           gh release download --repo jkusa87-art/QR-by-Paker v1.1.12 --pattern QR-Android.apk --dir reference
           if [ "$SIGNED" = true ]; then
-            bash scripts/verify_migration_apks.sh previous/TermoS040-0.5.apk reference/QR-Android.apk candidate/TermoS040-Paker-0.9.3.apk
-            mv candidate/TermoS040-Paker-0.9.3.apk candidate/new.apk
+            bash scripts/verify_migration_apks.sh previous/TermoS040-0.5.apk reference/QR-Android.apk candidate/TermoS040-Paker-0.9.4.apk
+            mv candidate/TermoS040-Paker-0.9.4.apk candidate/new.apk
           else
             bash scripts/verify_migration_apks.sh previous/TermoS040-0.5.apk reference/QR-Android.apk
             mv candidate/app-debug.apk candidate/new.apk
@@ -237,10 +237,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          test "$GITHUB_REF_NAME" = wydaj-v0.9.3
-          test -f dist/TermoS040-Paker-0.9.3.apk
-          test -f dist/TermoS040-0.9.3-windows.zip
+          test "$GITHUB_REF_NAME" = wydaj-v0.9.4
+          test -f dist/TermoS040-Paker-0.9.4.apk
+          test -f dist/TermoS040-0.9.4-windows.zip
           test -f dist/Termo-Windows.exe
           (cd dist && sha256sum *.apk *.zip *.exe > SHA256SUMS.txt)
-          gh release create v0.9.3 dist/* --target "$GITHUB_SHA" --title "Termo S0-40 by Paker 0.9.3" --notes "Android: jedna ikona ustawień w prawym górnym rogu, a w ustawieniach tryb i język oraz czytelny zegar w pasku systemu przy jasnym motywie. Obsługa kamery bez zmian. / Android: a single settings icon in the top right corner, with theme and language inside; readable status bar in the light theme." --draft
+          gh release create v0.9.4 dist/* --target "$GITHUB_SHA" --title "Termo S0-40 by Paker 0.9.4" --notes "Android: jedna ikona ustawień w prawym górnym rogu, a w niej tryb i język w takim samym oknie jak w innych programach Paker. Obsługa kamery bez zmian. / Android: a single settings icon in the top right corner; theme and language are in the same settings window as in other Paker programs."
 

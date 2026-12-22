@@ -4,7 +4,7 @@ ManifestDPIAware true
 !define APPNAME "Termo S0-40 by Paker"
 !define EXE "TermoS040.exe"
 !ifndef VERSION
-  !define VERSION "0.9.3"
+  !define VERSION "0.9.4"
 !endif
 !ifndef SRCDIR
   !define SRCDIR "..\dist\TermoS040"
