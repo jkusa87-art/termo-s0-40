@@ -213,6 +213,11 @@ on a **Google Pixel 9a with Android 16** ("UnknowDevice"), and the older 32-bit 
 - GitHub Actions buduje obie platformy. Dla nowej tożsamości Android do publikacji potrzebny jest **wspólny klucz Paker**. W ustawieniach Actions użyj sekretów ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, opcjonalnie ANDROID_KEY_ALIAS i ANDROID_KEY_PASSWORD. Certyfikat jest porównywany z przypiętym produkcyjnym APK QR by Paker 1.1.12; podpis historycznego pakietu v0.5 pozostaje odrębny. Nie umieszczaj kluczy w repozytorium.
 - Niepodpisany testowy APK nie służy do aktualizacji wersji produkcyjnej.
 
+## Wersja w przeglądarce
+- Folder `web/`, adres https://pakersoft.com/termo/. Otwiera pomiary zapisane przyciskiem „Zrzut” (`.raw`, `_C.f32`, opis `.txt`): temperatura w punkcie i obszarze, paleta, obrót, emisyjność, zakres, pełny ekran, zapis PNG. Pliki nie są nigdzie wysyłane.
+- Obrazu na żywo nie ma: przeglądarki blokują stronom bezpośredni dostęp do kamer USB, a zwykły podgląd wideo nie gwarantuje surowych danych potrzebnych do pomiaru.
+- `web/tests/test_web.py` porównuje temperatury z `ht301_hacklib` i sprawdza stronę w Chromium. Klatki testowe są sztuczne.
+
 ## 0.8
 - Przycisk **Pełny ekran** na Androidzie i w Windows. Obraz jest rozciągany bez zachowania proporcji; pomiary, zrzuty i nagrania pozostają bez zmian.
 - Baner zgodny ze wspólnym standardem (48 px, ikona, wyśrodkowana treść, przycisk w ramce). Katalog jest pobierany z `pakersoft.com`, bo stary adres przekierowuje; ikony są też wbudowane w program.
