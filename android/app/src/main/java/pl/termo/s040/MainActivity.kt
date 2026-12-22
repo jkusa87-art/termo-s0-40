@@ -76,8 +76,6 @@ class MainActivity : Activity() {
     private lateinit var root: LinearLayout
     private lateinit var side: LinearLayout
     private lateinit var header: LinearLayout
-    private lateinit var langButton: Button
-    private lateinit var themeButton: Button
     private lateinit var settingsButton: Button
     private lateinit var empty: LinearLayout
     private lateinit var emptyText: TextView
@@ -238,14 +236,12 @@ class MainActivity : Activity() {
             setPadding(0,0,0,0); isAllCaps = false; setTextSize(17f)
             setOnClickListener { action() }
         }
-        langButton = headerButton { chooseLanguage() }.apply { tag = "language" }
-        themeButton = headerButton { chooseTheme() }.apply { tag = "theme" }
         settingsButton = headerButton { settings() }.apply { tag = "settings" }
         header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(5), dp(12), dp(5))
             addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.termo_logo) }, LinearLayout.LayoutParams(dp(32), dp(32)))
             addView(TextView(this@MainActivity).apply { text = I18n.APP_NAME; textSize = 16f; setPadding(dp(8),0,dp(8),0); tag = "appTitle" }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-            for (b in listOf(langButton, themeButton, settingsButton)) addView(b, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginStart = dp(6) })
+            for (b in listOf(settingsButton)) addView(b, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginStart = dp(6) })
         }
         banner = PakerAds(this)
         root = LinearLayout(this).apply {
@@ -301,28 +297,15 @@ class MainActivity : Activity() {
     @Suppress("DEPRECATION")
     override fun onBackPressed() { if (fullscreen) enterFullscreen(false) else super.onBackPressed() }
 
-    private fun chooseLanguage() {
-        val languages = I18n.Lang.entries
-        val labels = arrayOf(I18n.t("language_system")) + languages.map { it.flag + " " + it.label }.toTypedArray()
-        val saved = prefs.getString("lang", null)
-        dialog().setTitle(I18n.t("language")).setSingleChoiceItems(labels, if (saved == null) 0 else languages.indexOfFirst { it.code == saved } + 1) { d, i ->
-            I18n.set(languages.getOrNull(i - 1), prefs); applyTexts(); applyTheme(); d.dismiss()
-        }.setNegativeButton(I18n.t("cancel"), null).show()
+    private fun settings() {
+        val modes = listOf("system", "light", "dark"); val saved = prefs.getString("lang", null)
+        PakerSettings(this, dark()).show(I18n.t("settings"), I18n.t("cancel"), modes.map { I18n.t("theme_" + it) }, modes.indexOf(theme), I18n.t("language"), I18n.t("language_system"),
+            I18n.Lang.entries.map { it.code to it.label }, saved,
+            listOf<Pair<String, () -> Unit>>(I18n.t("page") to { page() }, I18n.t("about") to {
+                dialog().setTitle(I18n.APP_NAME).setMessage("v" + packageManager.getPackageInfo(packageName, 0).versionName + "\nPaker · pakersoft.com · GPL-3.0\nhttps://github.com/jkusa87-art/termo-s0-40").setPositiveButton("OK", null).show(); Unit }),
+            onTheme = { theme = modes[it]; prefs.edit().putString("theme", theme).apply(); applyTheme(); applyTexts() },
+            onLanguage = { code -> I18n.set(I18n.Lang.entries.firstOrNull { it.code == code }, prefs); applyTexts(); applyTheme() })
     }
-
-    private fun chooseTheme() {
-        val modes = listOf("system", "light", "dark")
-        dialog().setTitle(I18n.t("theme")).setSingleChoiceItems(modes.map { I18n.t("theme_" + it) }.toTypedArray(), modes.indexOf(theme)) { d, i ->
-            theme = modes[i]; prefs.edit().putString("theme", theme).apply(); applyTheme(); applyTexts(); d.dismiss()
-        }.setNegativeButton(I18n.t("cancel"), null).show()
-    }
-
-    private fun settings() = dialog().setTitle(I18n.t("settings")).setItems(arrayOf(I18n.t("language"), I18n.t("theme"), I18n.t("page"), I18n.t("about"))) { _, i ->
-        when (i) {
-            0 -> chooseLanguage(); 1 -> chooseTheme(); 2 -> page()
-            3 -> dialog().setTitle(I18n.APP_NAME).setMessage("v" + packageManager.getPackageInfo(packageName, 0).versionName + "\nPaker · pakersoft.com · GPL-3.0\nhttps://github.com/jkusa87-art/termo-s0-40").setPositiveButton("OK", null).show()
-        }
-    }.setNegativeButton(I18n.t("cancel"), null).show()
 
     private fun setState(key: String) {
         stateKey = key
@@ -366,8 +349,6 @@ class MainActivity : Activity() {
         }
         val size = dp(36)
         fun icon(b: Button, bmp: android.graphics.Bitmap) { b.text = ""; b.background = android.graphics.drawable.BitmapDrawable(resources, bmp); b.stateListAnimator = null }
-        icon(langButton, PakerIcons.flag(I18n.lang.code, size, ink())); langButton.contentDescription = I18n.t("language")
-        icon(themeButton, PakerIcons.theme(if (theme == "system") "auto" else theme, size, ink())); themeButton.contentDescription = I18n.t("theme") + ": " + I18n.t("theme_" + theme)
         icon(settingsButton, PakerIcons.gear(size, ink())); settingsButton.contentDescription = I18n.t("settings")
         retry.text = I18n.t("retry")
         exitFullscreen.contentDescription = I18n.t("fullscreen_exit")

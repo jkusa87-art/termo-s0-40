@@ -242,5 +242,5 @@ jobs:
           test -f dist/TermoS040-0.9.3-windows.zip
           test -f dist/Termo-Windows.exe
           (cd dist && sha256sum *.apk *.zip *.exe > SHA256SUMS.txt)
-          gh release create v0.9.3 dist/* --target "$GITHUB_SHA" --title "Termo S0-40 by Paker 0.9.3" --notes "Android: standardowe ikony języka, trybu i ustawień w prawym górnym rogu oraz czytelny zegar w pasku systemu przy jasnym motywie. Obsługa kamery bez zmian. / Android: standard language, theme and settings icons in the top right corner; readable status bar in the light theme." --draft
+          gh release create v0.9.3 dist/* --target "$GITHUB_SHA" --title "Termo S0-40 by Paker 0.9.3" --notes "Android: jedna ikona ustawień w prawym górnym rogu, a w ustawieniach tryb i język oraz czytelny zegar w pasku systemu przy jasnym motywie. Obsługa kamery bez zmian. / Android: a single settings icon in the top right corner, with theme and language inside; readable status bar in the light theme." --draft
 

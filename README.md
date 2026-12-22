@@ -220,7 +220,7 @@ on a **Google Pixel 9a with Android 16** ("UnknowDevice"), and the older 32-bit 
 
 ## 0.9.3
 
-- Android: standardowe ikony języka, trybu i ustawień w prawym górnym rogu.
+- Android: jedna ikona ustawień w prawym górnym rogu, a w ustawieniach tryb i język.
 - Android: czytelny pasek systemu przy jasnym motywie.
 
 ## 0.9.2

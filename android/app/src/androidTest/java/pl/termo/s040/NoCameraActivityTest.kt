@@ -37,7 +37,7 @@ class NoCameraActivityTest {
         for (key in listOf("shutter", "rotate", "palette", "emissivity", "area", "record", "snapshot", "range", "fullscreen", "share")) {
             assertFalse(key, root.findViewWithTag<Button>(key).isEnabled)
         }
-        for (key in listOf("log", "retry", "language", "theme", "settings")) assertTrue(key, root.findViewWithTag<Button>(key).isEnabled)
+        for (key in listOf("log", "retry", "settings")) assertTrue(key, root.findViewWithTag<Button>(key).isEnabled)
     }
 
     /** Orientation changes are asynchronous even after ActivityScenario.onActivity returns.
@@ -90,17 +90,17 @@ class NoCameraActivityTest {
             }
             onView(tag("retry")).perform(click())
             scenario.onActivity { checkNoCamera(it) }
-            onView(tag("theme")).perform(click())
+            onView(tag("settings")).perform(click())
             onView(withText("Dark")).perform(click())
             assertEquals("dark", prefs.getString("theme", null))
-            onView(tag("theme")).perform(click())
+            onView(tag("settings")).perform(click())
             onView(withText("Light")).perform(click())
             assertEquals("light", prefs.getString("theme", null))
-            onView(tag("theme")).perform(click())
+            onView(tag("settings")).perform(click())
             onView(withText("Follow system")).perform(click())
             assertEquals("system", prefs.getString("theme", null))
-            onView(tag("language")).perform(click())
-            onView(withText("🇩🇪 Deutsch")).perform(click())
+            onView(tag("settings")).perform(click())
+            onView(withText("Deutsch")).perform(click())
             assertEquals("de", prefs.getString("lang", null))
             scenario.onActivity { a ->
                 checkNoCamera(a)
