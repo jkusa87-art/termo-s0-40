@@ -55,6 +55,9 @@ class FullscreenTest {
     @Test fun imageCoversWholeScreenAndBackRestoresLayout() {
         ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("termo", Context.MODE_PRIVATE)
             .edit().clear().putString("lang", "pl").putString("theme", "dark").commit()
+        // Jednorazowy dymek systemu o pelnym ekranie zabiera fokus; na emulatorze oznaczamy go jako przeczytany.
+        InstrumentationRegistry.getInstrumentation().uiAutomation
+            .executeShellCommand("settings put secure immersive_mode_confirmations confirmed").close()
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             settle()
             scenario.onActivity { a ->
