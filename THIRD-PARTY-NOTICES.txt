@@ -8,5 +8,5 @@ NumPy               BSD-3-Clause       https://github.com/numpy/numpy/blob/main/
 Python              PSF License        https://docs.python.org/3/license.html
 PyInstaller         GPL-2.0 z wyjatkiem dla programu startowego / with bootloader exception
 
-Program jest na licencji GPL-3.0 (plik LICENSE). Kod zrodlowy / source code:
+Program jest na licencji GPL-3.0 (plik LICENSE.txt). Kod zrodlowy / source code:
 https://github.com/jkusa87-art/termo-s0-40

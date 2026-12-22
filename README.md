@@ -1,5 +1,7 @@
 # Termo S0-40
 
+[English](README.en.md)
+
 **Nieoficjalna** aplikacja na Androida i skrypty w Pythonie (Windows) do kamery termowizyjnej z modułem
 **InfiRay „S0-40”** (USB VID `1514`, PID `0001`), sprzedawanej m.in. jako **QianLi Super Cam X**.
 
@@ -170,7 +172,7 @@ Lokalne testy wykonuj przy pomocy `assembleDebug`; do dystrybucji nie używaj lo
 
 ## Licencja i podziękowania
 
-GPL-3.0 – zobacz [LICENSE](LICENSE).
+GPL-3.0 – zobacz [LICENSE.txt](LICENSE.txt).
 
 Wzory przeliczenia temperatur i protokół komend pochodzą z projektu
 [stawel/ht301_hacklib](https://github.com/stawel/ht301_hacklib) (GPL-3.0) i jego współtwórców.
