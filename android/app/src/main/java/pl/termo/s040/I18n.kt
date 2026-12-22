@@ -51,7 +51,7 @@ object I18n {
         "cancel" to arrayOf("Anuluj", "Cancel", "取消", "Abbrechen", "Annuler", "Cancelar", "Annulla", "Cancelar", "Annuleren", "Zrušit", "Zrušiť", "Скасувати", "Отмена", "İptal"),
         "settings" to arrayOf("Ustawienia", "Settings", "设置", "Einstellungen", "Paramètres", "Ajustes", "Impostazioni", "Definições", "Instellingen", "Nastavení", "Nastavenia", "Налаштування", "Настройки", "Ayarlar"),
         "language" to arrayOf("Język", "Language", "语言", "Sprache", "Langue", "Idioma", "Lingua", "Idioma", "Taal", "Jazyk", "Jazyk", "Мова", "Язык", "Dil"),
-        "language_system" to arrayOf("Automatycznie", "Automatic", "自动", "Automatisch", "Automatique", "Automático", "Automatico", "Automático", "Automatisch", "Automaticky", "Automaticky", "Автоматично", "Автоматически", "Otomatik"),
+        "language_system" to arrayOf("Język systemu", "System language", "系统语言", "Systemsprache", "Langue du système", "Idioma del sistema", "Lingua di sistema", "Idioma do sistema", "Systeemtaal", "Jazyk systému", "Jazyk systému", "Мова системи", "Язык системы", "Sistem dili"),
         "theme" to arrayOf("Motyw", "Theme", "主题", "Design", "Thème", "Tema", "Tema", "Tema", "Thema", "Motiv", "Motív", "Тема", "Тема", "Tema"),
         "theme_system" to arrayOf("System", "System", "系统", "System", "Système", "Sistema", "Sistema", "Sistema", "Systeem", "Systém", "Systém", "Система", "Система", "Sistem"),
         "theme_light" to arrayOf("Jasny", "Light", "浅色", "Hell", "Clair", "Claro", "Chiaro", "Claro", "Licht", "Světlý", "Svetlý", "Світла", "Светлая", "Açık"),
