@@ -127,6 +127,16 @@ class WebTest(unittest.TestCase):
         p.wait_for_selector("#view:not([hidden])")
         self.assertIn("High range", p.inner_text("#status")); self.assertIn(f"max {want.max():.1f}", p.inner_text("#status"))
 
+    def test_single_file_from_phone(self):
+        p = self.page()
+        a = make_raw(); want = reference(a, 256, 192, True)
+        f = self.tmp / "termo_2.termo"
+        f.write_bytes(a.tobytes() + b"\nTERMO1\nkamera=S0-40 szer=256 wys=196 zakresM=1.170 zakresB=-40.900 obrot=90\n")
+        p.set_input_files("#file", str(f)); p.wait_for_selector("#view:not([hidden])")
+        status = p.inner_text("#status")
+        self.assertIn(f"max {want.max():.1f}".replace(".", ","), status); self.assertIn("S0-40", status); self.assertIn("Wysoki", status)
+        self.assertIn("90°", p.inner_text("#rotate"))
+
     def test_bad_files(self):
         p = self.page()
         bad = self.tmp / "x.raw"; bad.write_bytes(b"123")

@@ -34,7 +34,7 @@ class NoCameraActivityTest {
         val root = a.window.decorView
         assertEquals(View.VISIBLE, root.findViewWithTag<View>("emptyState").visibility)
         assertNull(root.findViewWithTag<ThermalView>("thermalView").current())
-        for (key in listOf("shutter", "rotate", "palette", "emissivity", "area", "record", "snapshot", "range", "fullscreen")) {
+        for (key in listOf("shutter", "rotate", "palette", "emissivity", "area", "record", "snapshot", "range", "fullscreen", "share")) {
             assertFalse(key, root.findViewWithTag<Button>(key).isEnabled)
         }
         for (key in listOf("log", "retry", "language", "theme", "settings")) assertTrue(key, root.findViewWithTag<Button>(key).isEnabled)
