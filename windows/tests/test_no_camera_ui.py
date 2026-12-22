@@ -81,6 +81,34 @@ class TestUi(unittest.TestCase):
         finally:
             w.close()
 
+    def test_theme_contrast_and_banner_at_bottom(self):
+        w = MainWindow(SimpleNamespace(test=0, index=None, lang='pl', no_camera=True))
+        try:
+            w.show()
+            for mode in ('light', 'dark', 'light', 'dark'):
+                w.set_theme(mode)
+                self.app.processEvents()
+                shot = w.grab().toImage()
+                for x in (w.brand, w.lang_button, w.theme_button, w.settings_button,
+                          w.banner.title, w.banner.sub, w.banner.open, w.status):
+                    r = QtCore.QRect(x.mapTo(w, QtCore.QPoint(0, 0)), x.size()).adjusted(8, 5, -8, -5)
+                    light = [shot.pixelColor(i, j).lightness() for i in range(r.left(), r.right()) for j in range(r.top(), r.bottom())]
+                    ink = x.palette().color(x.foregroundRole()).lightness()
+                    self.assertGreater(ink, 200) if mode == 'dark' else self.assertLess(ink, 90)
+                    self.assertGreater(max(light) - min(light), 100, (mode, x.text()))
+                out = os.environ.get('TERMO_SHOTS')
+                if out:
+                    w.grab().save(os.path.join(out, f'win_{mode}.png'))
+            for log in (False, True):
+                w.logdock.setVisible(log)
+                self.app.processEvents()
+                bottom = w.banner.mapTo(w, QtCore.QPoint(0, w.banner.height())).y()
+                self.assertEqual(bottom, w.height())
+                bar = w.body.statusBar()
+                self.assertLessEqual(bar.mapTo(w, QtCore.QPoint(0, bar.height())).y(), bottom - w.banner.height())
+        finally:
+            w.close()
+
     def test_catalog(self):
         self.assertTrue(safe('https://pakersoft.com/banners.json'))
         self.assertFalse(safe('https://pakersoft.com.evil.test/'))
