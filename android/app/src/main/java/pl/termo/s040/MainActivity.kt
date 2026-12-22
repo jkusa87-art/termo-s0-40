@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
+import android.content.ClipData
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -182,9 +183,10 @@ class MainActivity : Activity() {
             btn("emissivity") { chooseEmissivity() },
             btnArea, btnRec,
             btn("snapshot") { saveSnapshot() },
+            btn("share") { shareMeasurement() },
             btn("range") { toggleRange() },
-            btn("log") { logView.visibility = if (logView.visibility == View.VISIBLE) View.GONE else View.VISIBLE; applyTexts() },
             btn("fullscreen") { enterFullscreen(true) },
+            btn("log") { logView.visibility = if (logView.visibility == View.VISIBLE) View.GONE else View.VISIBLE; applyTexts() },
         )
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -196,7 +198,7 @@ class MainActivity : Activity() {
         }
         side = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(5), dp(5), dp(5), dp(5))
-            addView(ScrollView(this@MainActivity).apply { isFillViewport = true; addView(controls) }, LinearLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            addView(ScrollView(this@MainActivity).apply { isFillViewport = true; isScrollbarFadingEnabled = false; addView(controls) }, LinearLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         }
         retry = Button(this).apply { tag = "retry"; isAllCaps = false; setOnClickListener { if (camera != null && !ready) stop(); findAndOpen(true) } }
         emptyText = TextView(this).apply { textSize = 14f; gravity = Gravity.CENTER; setPadding(dp(14), 0, dp(14), 0) }
@@ -587,12 +589,51 @@ class MainActivity : Activity() {
         val t = ByteBuffer.allocate(f.raw.size * 4).order(ByteOrder.LITTLE_ENDIAN)
         val fb = t.asFloatBuffer(); for (v in f.raw) fb.put(f.lut[v])
         java.io.File(dir, "${name}_C.f32").writeBytes(t.array())
-        java.io.File(dir, "$name.txt").writeText(
-            "kamera=%s szer=%d wys=%d min=%.3f max=%.3f srodek=%.3f srednia=%.3f rdzen=%.2f fpa=%.3f migawka=%.2f emis=%.3f dist=%d air=%.2f refl=%.2f zakresM=%.3f zakresB=%.3f obrot=%d\n".format(
-                Locale.US, camera?.displayName ?: "?", f.width, f.height + CameraModel.ROWS_META, f.tMin, f.tMax, f.tCenter, f.mean(), f.tCore, f.tFpa, f.tShutter, f.emissivity, f.distance,
-                f.tAir, f.tRefl, f.correctionM, f.correctionB, view.rotation90 * 90))
+        java.io.File(dir, "$name.txt").writeText(describe(f))
         log("zapisano surowa klatke: ${dir.absolutePath}/$name.raw")
     }
+
+    private fun describe(f: ThermalFrame) =
+            "kamera=%s szer=%d wys=%d min=%.3f max=%.3f srodek=%.3f srednia=%.3f rdzen=%.2f fpa=%.3f migawka=%.2f emis=%.3f dist=%d air=%.2f refl=%.2f zakresM=%.3f zakresB=%.3f obrot=%d\n".format(
+                Locale.US, camera?.displayName ?: "?", f.width, f.height + CameraModel.ROWS_META, f.tMin, f.tMax, f.tCenter, f.mean(), f.tCore, f.tFpa, f.tShutter, f.emissivity, f.distance,
+                f.tAir, f.tRefl, f.correctionM, f.correctionB, view.rotation90 * 90)
+
+    // ---------------- udostepnianie ----------------
+    /** Zapisuje pomiar w publicznym Download/Termo, gdzie widzi go przegladarka i inne programy. */
+    internal fun exportMeasurement(f: ThermalFrame, name: String): Uri? {
+        val cv = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, "$name.termo")
+            put(MediaStore.Downloads.MIME_TYPE, "application/octet-stream")
+            put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Termo")
+        }
+        var uri: Uri? = null
+        return try {
+            uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv) ?: return null
+            contentResolver.openOutputStream(uri)!!.use { it.write(MeasurementFile.pack(f.source, describe(f))) }
+            uri
+        } catch (e: Exception) {
+            log("udostepnianie: $e")
+            uri?.let { u -> runCatching { contentResolver.delete(u, null, null) } }
+            null
+        }
+    }
+
+    private fun shareMeasurement() {
+        val f = view.current() ?: run { toast(I18n.t("no_image")); return }
+        val name = stamp()
+        val uri = exportMeasurement(f, name) ?: run { toast(I18n.t("share_fail")); return }
+        dialog().setTitle(I18n.t("share")).setMessage(I18n.f("share_saved", "Download/Termo/$name.termo"))
+            .setPositiveButton(I18n.t("share_web")) { _, _ -> openLink(Intent(Intent.ACTION_VIEW, Uri.parse("https://pakersoft.com/termo/"))) }
+            .setNegativeButton(I18n.t("share_send")) { _, _ ->
+                val send = Intent(Intent.ACTION_SEND).setType("application/octet-stream").putExtra(Intent.EXTRA_STREAM, uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                send.clipData = ClipData.newRawUri(name, uri)
+                openLink(Intent.createChooser(send, I18n.t("share")))
+            }
+            .setNeutralButton(I18n.t("cancel"), null).show()
+    }
+
+    private fun openLink(i: Intent) { try { startActivity(i) } catch (e: Exception) { log("$e") } }
 
     private fun toast(s: String) = runOnUiThread { Toast.makeText(this, s, Toast.LENGTH_SHORT).show() }
 

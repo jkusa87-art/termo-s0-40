@@ -38,7 +38,7 @@ assert qr_id == "io.github.jkusa87art.qr" and qr_version == "1.1.12"
 if 'NEW_BADGING' in os.environ:
     new_id, new_code, new_version = package("NEW_BADGING")
     assert new_id == "io.github.jkusa87art.termos040"
-    assert new_version == "0.8" and int(new_code) == 8
+    assert new_version == "0.9" and int(new_code) == 9
     assert old_id != new_id
     print("New package, version and Paker production signing identity verified; legacy identity unchanged.")
 else:
