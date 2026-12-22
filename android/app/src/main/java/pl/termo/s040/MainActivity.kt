@@ -333,10 +333,13 @@ class MainActivity : Activity() {
     }
 
     private fun applyTheme() {
+        // zegar i bateria w pasku systemu: ciemne na jasnym tle, jasne na ciemnym
+        val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+        root.post { window.insetsController?.setSystemBarsAppearance(if (dark()) 0 else light, light) }
         root.setBackgroundColor(panel()); header.setBackgroundColor(panel()); side.setBackgroundColor(panel()); empty.setBackgroundColor(panel())
         emptyText.setTextColor(ink()); status.setTextColor(ink())
         (header.findViewWithTag<TextView>("appTitle")).setTextColor(ink())
-        for (b in listOf(langButton, themeButton, settingsButton, retry)) { b.background = circle(surface()); b.setTextColor(ink()) }
+        for (b in listOf(retry)) { b.background = circle(surface()); b.setTextColor(ink()) }
         applyControls()
         banner.render(panel(), ink(), I18n.lang.code)
     }
@@ -361,9 +364,11 @@ class MainActivity : Activity() {
             if (key == "palette") b.text = I18n.t(key) + "\n" + Palettes.names[view.palette]
             if (key == "emissivity") b.text = I18n.t(key) + " " + "%.2f".format(emissivity)
         }
-        langButton.text = I18n.lang.flag; langButton.contentDescription = I18n.t("language")
-        themeButton.text = if (theme == "system") "◐" else if (dark()) "☾" else "☀"; themeButton.contentDescription = I18n.t("theme") + ": " + I18n.t("theme_" + theme)
-        settingsButton.text = "⚙"; settingsButton.contentDescription = I18n.t("settings")
+        val size = dp(36)
+        fun icon(b: Button, bmp: android.graphics.Bitmap) { b.text = ""; b.background = android.graphics.drawable.BitmapDrawable(resources, bmp); b.stateListAnimator = null }
+        icon(langButton, PakerIcons.flag(I18n.lang.code, size, ink())); langButton.contentDescription = I18n.t("language")
+        icon(themeButton, PakerIcons.theme(if (theme == "system") "auto" else theme, size, ink())); themeButton.contentDescription = I18n.t("theme") + ": " + I18n.t("theme_" + theme)
+        icon(settingsButton, PakerIcons.gear(size, ink())); settingsButton.contentDescription = I18n.t("settings")
         retry.text = I18n.t("retry")
         exitFullscreen.contentDescription = I18n.t("fullscreen_exit")
         empty.visibility = if (ready) View.GONE else View.VISIBLE
