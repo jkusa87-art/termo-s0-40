@@ -8,7 +8,7 @@ candidate="$2"
 tools="$ANDROID_HOME/build-tools/36.0.0"
 legacy_code=$("$tools/aapt" dump badging "$legacy" | sed -nE "s/^package:.* versionCode='([0-9]+)'.*/\1/p")
 candidate_code=$("$tools/aapt" dump badging "$candidate" | sed -nE "s/^package:.* versionCode='([0-9]+)'.*/\1/p")
-test -n "$legacy_code"; test "$candidate_code" = 12
+test -n "$legacy_code"; test "$candidate_code" = 13
 # Fail rather than substitute the actual production legacy APK on an unsupported emulator ABI.
 adb shell getprop ro.product.cpu.abilist
 adb shell getprop ro.dalvik.vm.native.bridge

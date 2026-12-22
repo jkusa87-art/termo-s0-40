@@ -97,7 +97,7 @@ class NoCameraActivityTest {
             onView(withText("Light")).perform(click())
             assertEquals("light", prefs.getString("theme", null))
             onView(tag("settings")).perform(click())
-            onView(withText("Follow system")).perform(click())
+            onView(withText("System")).perform(click())
             assertEquals("system", prefs.getString("theme", null))
             onView(tag("settings")).perform(click())
             onView(withText("Deutsch")).perform(click())
