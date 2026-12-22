@@ -39,7 +39,7 @@ class PakerAds(private val context: Context) {
     private var item: JSONObject? = null
     private var picture: Bitmap? = null
     private var wide: Bitmap? = null
-    private var background = Color.WHITE
+    private var paper = Color.WHITE
     private var ink = Color.BLACK
     private var language = "en"
     /** true w pelnym ekranie: pasek ukryty takze po pobraniu nowej listy. */
@@ -59,12 +59,12 @@ class PakerAds(private val context: Context) {
         val fallback = select(bundled)
         item = fallback
         picture = fallback?.let { builtIn(it) }
-        render(background, ink, language)
+        render(paper, ink, language)
         thread(isDaemon = true) {
             val result = runCatching { select(download(SITE + "banners.json", 250_000).toString(Charsets.UTF_8)) }.getOrNull() ?: fallback
             val icon = result?.let { graphic(it.optString("icon")) ?: builtIn(it) }
             val image = result?.let { graphic(it.optString("image")) }
-            Handler(Looper.getMainLooper()).post { item = result; picture = icon; wide = image; render(background, ink, language) }
+            Handler(Looper.getMainLooper()).post { item = result; picture = icon; wide = image; render(paper, ink, language) }
         }
     }
     /** Ikona z paczki programu - widoczna takze bez internetu. */
@@ -104,14 +104,14 @@ class PakerAds(private val context: Context) {
             }
         } finally { conn.disconnect() }
     }
-    fun render(background: Int, ink: Int, lang: String) {
-        this.background = background; this.ink = ink; language = lang
+    fun render(paper: Int, ink: Int, lang: String) {
+        this.paper = paper; this.ink = ink; language = lang
         bar.removeAllViews()
         val b = item
         bar.visibility = if (b == null || suspended) View.GONE else View.VISIBLE
         if (b == null) return
         // tlo jak reszta programu + cienka linia u gory, jak we wspolnym paker-ads.js
-        bar.background = LayerDrawable(arrayOf(ColorDrawable(LINE), ColorDrawable(background))).apply { setLayerInset(1, 0, px(1), 0, 0) }
+        bar.background = LayerDrawable(arrayOf(ColorDrawable(LINE), ColorDrawable(paper))).apply { setLayerInset(1, 0, px(1), 0, 0) }
         fun local(key: String) = b.optJSONObject(key)?.let { it.optString(lang).ifEmpty { it.optString("en") } } ?: ""
         fun label(text: String) = TextView(context).apply {
             this.text = text; setTextColor(ink); setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
