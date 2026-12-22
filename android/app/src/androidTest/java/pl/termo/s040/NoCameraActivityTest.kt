@@ -43,7 +43,7 @@ class NoCameraActivityTest {
     /** Orientation changes are asynchronous even after ActivityScenario.onActivity returns.
      * Require the physical display rotation and stable visible button bounds before touch injection.
      */
-    private fun awaitRotation(scenario: ActivityScenario<MainActivity>, expected: Int) {
+    private fun awaitRotation(scenario: ActivityScenario<MainActivity>, expected: Int, tall: Boolean = false) {
         val deadline = SystemClock.elapsedRealtime() + 10_000
         var identical = 0
         var previous: Rect? = null
@@ -54,8 +54,8 @@ class NoCameraActivityTest {
                 val button = root.findViewWithTag<Button>("settings")
                 val bounds = Rect()
                 if (root.display?.rotation == expected &&
-                    a.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE &&
-                    root.hasWindowFocus() && root.width > root.height &&
+                    a.resources.configuration.orientation == (if (tall) Configuration.ORIENTATION_PORTRAIT else Configuration.ORIENTATION_LANDSCAPE) &&
+                    root.hasWindowFocus() && (root.width > root.height) != tall &&
                     button.isShown && button.isEnabled && !button.isLayoutRequested &&
                     button.getGlobalVisibleRect(bounds) &&
                     bounds.width() >= button.width * 0.9f && bounds.height() >= button.height * 0.9f
@@ -72,6 +72,28 @@ class NoCameraActivityTest {
             SystemClock.sleep(150)
         }
         fail("Emulator did not settle into expected display rotation $expected")
+    }
+
+    @Test fun pictureFollowsPhone() {
+        // kamera wpieta w telefon: poziomo bez zmian, pionowo cwierc obrotu, odwrocony poziom pol obrotu
+        assertEquals(listOf(1, 0, 3, 2), listOf(Surface.ROTATION_0, Surface.ROTATION_90, Surface.ROTATION_180, Surface.ROTATION_270).map { pictureTurn(it) })
+    }
+
+    @Test fun portraitPutsButtonsUnderThePicture() {
+        ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("termo", Context.MODE_PRIVATE).edit().clear().putString("lang", "pl").commit()
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            fun box(a: MainActivity, key: String) = IntArray(2).let { p -> a.window.decorView.findViewWithTag<View>(key).run { getLocationOnScreen(p); Rect(p[0], p[1], p[0] + width, p[1] + height) } }
+            scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
+            awaitRotation(scenario, Surface.ROTATION_0, true)
+            scenario.onActivity { a ->
+                val picture = box(a, "thermalView"); val button = box(a, "shutter")
+                assertTrue("$picture $button", button.top >= picture.bottom && picture.width() > a.window.decorView.width * 9 / 10 && picture.height() > button.height() * 3)
+                assertEquals(1, a.window.decorView.findViewWithTag<ThermalView>("thermalView").rotation90)
+            }
+            scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
+            awaitRotation(scenario, Surface.ROTATION_90)
+            scenario.onActivity { a -> assertTrue(box(a, "shutter").left >= box(a, "thermalView").right); assertEquals(0, a.window.decorView.findViewWithTag<ThermalView>("thermalView").rotation90) }
+        }
     }
 
     @Test fun noCameraLandscapeLanguageThemeAndBack() {

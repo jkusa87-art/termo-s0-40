@@ -75,6 +75,8 @@ class MainActivity : Activity() {
     private val buttons = mutableListOf<Pair<Button, String>>()   // przycisk -> klucz tłumaczenia
     private lateinit var root: LinearLayout
     private lateinit var side: LinearLayout
+    private lateinit var main: LinearLayout
+    private lateinit var left: FrameLayout
     private lateinit var header: LinearLayout
     private lateinit var settingsButton: Button
     private lateinit var empty: LinearLayout
@@ -139,7 +141,7 @@ class MainActivity : Activity() {
         recorder = Recorder(this, ::log)
         buildUi()
         view.palette = prefs.getInt("palette", 0).coerceIn(0, Palettes.tables.size - 1)
-        view.rotation90 = prefs.getInt("rotation", 0)
+        turnPicture()
         applyTexts()
         val f = IntentFilter(actionPerm).apply { addAction(UsbManager.ACTION_USB_DEVICE_DETACHED) }
         registerReceiver(receiver, f, RECEIVER_NOT_EXPORTED)
@@ -153,6 +155,7 @@ class MainActivity : Activity() {
     override fun onConfigurationChanged(c: Configuration) {
         super.onConfigurationChanged(c)
         I18n.init(prefs)
+        arrange()
         applyTexts()
         applyTheme()
     }
@@ -220,17 +223,14 @@ class MainActivity : Activity() {
             background = circle(Color.argb(150, 0, 0, 0), 22); visibility = View.GONE
             setOnClickListener { enterFullscreen(false) }
         }
-        val left = FrameLayout(this).apply {
+        left = FrameLayout(this).apply {
             addView(view, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             addView(empty, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             addView(logView, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.TOP))
             addView(exitFullscreen, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP or Gravity.LEFT))
         }
-        val main = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            addView(left, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
-            addView(side, LinearLayout.LayoutParams(dp(250), MATCH_PARENT))
-        }
+        main = LinearLayout(this).apply { addView(left); addView(side) }
+        arrange()
         fun headerButton(action: () -> Unit) = Button(this).apply {
             minHeight = 0; minimumHeight = 0; minWidth = 0; minimumWidth = 0
             setPadding(0,0,0,0); isAllCaps = false; setTextSize(17f)
@@ -264,6 +264,21 @@ class MainActivity : Activity() {
         }
         setContentView(root)
     }
+    /** Telefon poziomo: przyciski po prawej. Pionowo: obraz u gory, przyciski pod nim. */
+    private fun arrange() {
+        val tall = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+        main.orientation = if (tall) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        left.layoutParams = if (tall) LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f) else LinearLayout.LayoutParams(0, MATCH_PARENT, 1f)
+        side.layoutParams = if (tall) LinearLayout.LayoutParams(MATCH_PARENT, minOf(dp(306), dp(resources.configuration.screenHeightDp) * 45 / 100)) else LinearLayout.LayoutParams(dp(250), MATCH_PARENT)
+        turnPicture()
+    }
+
+    private fun userRotation() = ((prefs.getInt("rotation", 0) % 4) + 4) % 4
+
+    /** Kamera jest wpieta w telefon i obraca sie razem z nim, wiec obraz trzeba odwrocic o tyle samo. Ustawienie „Obrot” dotyczy telefonu trzymanego poziomo. */
+    @Suppress("DEPRECATION")
+    private fun turnPicture() { view.rotation90 = userRotation() + pictureTurn(windowManager.defaultDisplay.rotation) }
+
     /** Sam obraz na calym ekranie. Wyjscie: przycisk ✕ albo systemowe Wstecz. */
     internal fun enterFullscreen(on: Boolean) {
         if (fullscreen == on) return
@@ -343,7 +358,7 @@ class MainActivity : Activity() {
         btnRec.text = I18n.t(if (recorder.active) "stop" else "record")
         for ((b, key) in buttons) {
             if (key == "range" && highRange) b.text = I18n.t("range_high")
-            if (key == "rotate") b.text = I18n.t(key) + " " + view.rotation90 * 90 + "°"
+            if (key == "rotate") b.text = I18n.t(key) + " " + userRotation() * 90 + "°"
             if (key == "palette") b.text = I18n.t(key) + "\n" + Palettes.names[view.palette]
             if (key == "emissivity") b.text = I18n.t(key) + " " + "%.2f".format(emissivity)
         }
@@ -363,9 +378,9 @@ class MainActivity : Activity() {
     }
 
     private fun rotate() {
-        view.rotation90 = view.rotation90 + 1
-        prefs.edit().putInt("rotation", view.rotation90).apply()
-        toast(I18n.f("rotate_toast", view.rotation90 * 90)); applyTexts()
+        prefs.edit().putInt("rotation", (userRotation() + 1) % 4).apply()
+        turnPicture()
+        toast(I18n.f("rotate_toast", userRotation() * 90)); applyTexts()
     }
 
     private fun nextPalette() {
@@ -527,13 +542,14 @@ class MainActivity : Activity() {
     private fun toggleRecording() {
         if (recorder.active) { stopRecording(); return }
         if (view.current() == null) { toast(I18n.t("no_image")); return }
-        if (recorder.start(stamp())) { applyTexts(); toast(I18n.t("recording")) }
+        if (recorder.start(stamp())) { requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LOCKED; applyTexts(); toast(I18n.t("recording")) }
         else toast(I18n.t("rec_fail"))
     }
 
     private fun stopRecording() {
         if (!recorder.active) return
         val ok = recorder.stop()
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR
         applyTexts()
         toast(if (ok) I18n.f("saved", "Movies/Termo/${recorder.name}.mp4") else I18n.t("rec_empty"))
     }
@@ -632,3 +648,5 @@ class MainActivity : Activity() {
     }
 }
 
+/** Dodatkowe cwiartki obrotu obrazu wzgledem polozenia poziomego (Surface.ROTATION_90). */
+internal fun pictureTurn(display: Int) = (5 - display) % 4
