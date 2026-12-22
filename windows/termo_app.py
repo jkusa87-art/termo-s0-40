@@ -21,8 +21,9 @@ import cv2
 import ht301_hacklib
 from thermal_validation import checked_temperatures, palette_values
 from PySide6 import QtCore, QtGui, QtWidgets
-from termo_ui import LANGS, LANG_NAMES, FLAGS, UI, resolve
+from termo_ui import LANGS, LANG_NAMES, UI, resolve
 from paker_ads import PakerBanner
+import paker_icons
 
 APP_NAME = "Termo S0-40 by Paker"
 PAGE = "https://pakersoft.com/?app=termo-s0-40#narzedzia"
@@ -546,15 +547,16 @@ class MainWindow(QtWidgets.QMainWindow):
         layout.setContentsMargins(8, 8, 8, 4)
         self.head = QtWidgets.QWidget()
         head = QtWidgets.QHBoxLayout(self.head)
-        head.setContentsMargins(0, 0, 0, 0)
+        head.setContentsMargins(0, 0, 4, 0)      # razem z marginesem strony: 8 px od góry, 12 px od prawej
+        head.setSpacing(8)
         self.brand = QtWidgets.QLabel(APP_NAME)
         head.addWidget(self.brand, 1)
         self.lang_button = QtWidgets.QToolButton()
         self.theme_button = QtWidgets.QToolButton()
         self.settings_button = QtWidgets.QToolButton()
-        self.settings_button.setText("⚙")
         for b in (self.lang_button, self.theme_button, self.settings_button):
             b.setFixedSize(36, 36)
+            b.setCursor(QtCore.Qt.PointingHandCursor)
             head.addWidget(b)
         self.lang_button.clicked.connect(self.choose_language)
         self.theme_button.clicked.connect(self.choose_theme)
@@ -595,6 +597,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self.logdock.setWidget(self.logbox)
         self.body.addDockWidget(QtCore.Qt.BottomDockWidgetArea, self.logdock)
         self.logdock.hide()
+        self.view.setFocusPolicy(QtCore.Qt.ClickFocus)
+        self.view.setFocus()
 
         self.status = QtWidgets.QLabel("Start…")
         self.body.statusBar().addWidget(self.status, 1)
@@ -644,17 +648,17 @@ class MainWindow(QtWidgets.QMainWindow):
     # ---- język
     def _menu(self, button, options):
         m = QtWidgets.QMenu(self)
-        for text, action in options:
-            a = m.addAction(text)
+        for text, action, *icon in options:
+            a = m.addAction(*icon, text)
             a.triggered.connect(lambda checked=False, cb=action: cb())
         m.exec(button.mapToGlobal(QtCore.QPoint(0, button.height())))
 
     def choose_language(self):
-        self._menu(self.lang_button, [(t("language_system"), lambda: self.set_language(None))] +
-                   [(FLAGS[code] + " " + LANG_NAMES[code], lambda c=code: self.set_language(c)) for code in LANGS])
+        self._menu(self.lang_button, [(t("language_system"), lambda: self.set_language(None), paker_icons.flag("auto", self.ink))] +
+                   [(LANG_NAMES[code], lambda c=code: self.set_language(c), paker_icons.flag(code, self.ink)) for code in LANGS])
 
     def choose_theme(self):
-        self._menu(self.theme_button, [(t("theme_" + mode), lambda m=mode: self.set_theme(m)) for mode in ("system", "light", "dark")])
+        self._menu(self.theme_button, [(t("theme_" + mode), lambda m=mode: self.set_theme(m), paker_icons.theme(mode, self.ink)) for mode in ("system", "light", "dark")])
 
     def choose_settings(self):
         self._menu(self.settings_button, [(t("language"), self.choose_language), (t("theme"), self.choose_theme),
@@ -702,13 +706,23 @@ class MainWindow(QtWidgets.QMainWindow):
             pal.setColor(QtGui.QPalette.Disabled, role, QtGui.QColor("#8795a3"))
         QtWidgets.QApplication.setPalette(pal)
         # Elementy z własnym stylem nie przejmują nowej palety, więc kolor dostają wprost.
-        ink, line = ("#f1f5f9", "#64748b") if dark else ("#142333", "#94a3b8")
+        self.ink = ink = "#f1f5f9" if dark else "#142333"
         self.brand.setStyleSheet(f"font-weight: 700; font-size: 15px; color: {ink}")
         for b in (self.lang_button, self.theme_button, self.settings_button):
-            b.setStyleSheet(f"QToolButton {{ border: 1px solid {line}; border-radius: 18px; font-size: 17px; color: {ink}; }}")
+            b.setStyleSheet("QToolButton { border: 2px solid rgba(127,127,127,115); border-radius: 18px; background: transparent; }"
+                            "QToolButton:hover, QToolButton:focus { border-color: #3b9eff; }")
+        self.apply_icons()
         self.hint.setStyleSheet("color: " + ("#aab6c3" if dark else "#526273"))
         self.banner.set_ink(ink)
         self.view.update()
+
+    def apply_icons(self):
+        """Pasek w prawym górnym rogu: język, tryb, ustawienia - te same rysunki co w całej rodzinie."""
+        for b, icon, size in ((self.lang_button, paker_icons.flag(LANG, self.ink), 32),
+                              (self.theme_button, paker_icons.theme(self.theme, self.ink), 20),
+                              (self.settings_button, paker_icons.gear(self.ink), 20)):
+            b.setIcon(icon)
+            b.setIconSize(QtCore.QSize(size, size))
 
     def apply_controls(self):
         ready = self.view.data is not None
@@ -732,9 +746,8 @@ class MainWindow(QtWidgets.QMainWindow):
         if self.high_range:
             self.btn_range.setText(t("range_high"))
         self.hint.setText(t("connect_hint") if self.view.data is None else t("hint"))
-        self.lang_button.setText(FLAGS[LANG])
+        self.apply_icons()
         self.lang_button.setToolTip(t("language"))
-        self.theme_button.setText("◐" if self.theme == "system" else "☾" if self.theme == "dark" else "☀")
         self.theme_button.setToolTip(t("theme") + ": " + t("theme_" + self.theme))
         self.settings_button.setToolTip(t("settings"))
         self.exit_button.setToolTip(t("fullscreen_exit") + " (Esc)")

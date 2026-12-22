@@ -87,10 +87,26 @@ jobs:
           python -m py_compile termo_app.py thermal_validation.py ../python/ht301_hacklib-master/ht301_hacklib.py
           python -m PyInstaller --noconfirm --clean --windowed --onedir --name TermoS040 --icon termo.ico --add-data "termo.ico;." --add-data "termo_logo.png;." --add-data "termo_motion.webp;." --add-data "banners.json;." --add-data "banner;banner" --paths "../python/ht301_hacklib-master" termo_app.py
           Compress-Archive -Path dist/TermoS040 -DestinationPath dist/TermoS040-0.9.1-windows.zip
+      - name: Family installer (NSIS), then real install, start, update and uninstall
+        shell: pwsh
+        run: |
+          $makensis = "C:\Program Files (x86)\NSIS\makensis.exe"
+          if (-not (Test-Path $makensis)) { choco install nsis -y --no-progress }
+          node windows/installer/generate-uninstall.js
+          if ($LASTEXITCODE -ne 0) { throw "manifest failed" }
+          Push-Location windows/installer
+          & $makensis /WX /DVERSION=0.9.1 termo.nsi
+          if ($LASTEXITCODE -ne 0) { throw "makensis failed" }
+          Pop-Location
+          Copy-Item windows/installer/Termo-Windows.exe windows/dist/
+          & windows/tests/installer.ps1 -Setup (Resolve-Path windows/dist/Termo-Windows.exe) -Version 0.9.1
       - uses: actions/upload-artifact@v4
         with:
           name: windows-release
-          path: windows/dist/*.zip
+          path: |
+            windows/dist/*.zip
+            windows/dist/*.exe
+          if-no-files-found: error
   web:
     runs-on: ubuntu-latest
     steps:
@@ -224,6 +240,7 @@ jobs:
           test "$GITHUB_REF_NAME" = wydaj-v0.9.1
           test -f dist/TermoS040-Paker-0.9.1.apk
           test -f dist/TermoS040-0.9.1-windows.zip
-          (cd dist && sha256sum *.apk *.zip > SHA256SUMS.txt)
-          gh release create v0.9.1 dist/* --target "$GITHUB_SHA" --title "Termo S0-40 by Paker 0.9.1" --notes "Windows: w ciemnym motywie znów widać tytuł, przyciski języka i motywu oraz napisy na banerze. Baner jest teraz na samym dole okna, pod paskiem stanu. Android: bez zmian w działaniu, tylko wspólny numer wersji. Obraz na żywo w wersji 0.9 sprawdzono z kamerą S0-40 na Windows 11; Androida nie testowano z fizyczną kamerą USB." --draft
+          test -f dist/Termo-Windows.exe
+          (cd dist && sha256sum *.apk *.zip *.exe > SHA256SUMS.txt)
+          gh release create v0.9.1 dist/* --target "$GITHUB_SHA" --title "Termo S0-40 by Paker 0.9.1" --notes "Windows: nowy instalator wspólny dla rodziny Paker (Termo-Windows.exe, 14 języków); wersja przenośna ZIP zostaje. Pasek u góry ma flagę języka i ikony jak w innych programach Paker. W ciemnym motywie znów widać tytuł, przyciski języka i motywu oraz napisy na banerze. Baner jest teraz na samym dole okna, pod paskiem stanu. Android: bez zmian w działaniu, tylko wspólny numer wersji. Obraz na żywo w wersji 0.9 sprawdzono z kamerą S0-40 na Windows 11; Androida nie testowano z fizyczną kamerą USB." --draft
 
