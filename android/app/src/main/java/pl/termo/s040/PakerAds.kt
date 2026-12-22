@@ -8,10 +8,14 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.text.TextUtils
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.ImageView
@@ -24,18 +28,29 @@ import kotlin.concurrent.thread
 
 class PakerAds(private val context: Context) {
     companion object {
-        const val SITE = "https://jkusa87-art.github.io/"
+        /** Obecny adres strony. Stary (github.io) przekierowuje, a pobieranie celowo nie idzie za przekierowaniami. */
+        const val SITE = "https://pakersoft.com/"
+        private val HOSTS = setOf("pakersoft.com", "jkusa87-art.github.io")
+        const val HEIGHT = 48                                   // dp, wspolna wysokosc paska
+        private val BRAND = Color.parseColor("#f08a24")
+        private val LINE = Color.argb(90, 128, 128, 128)
         const val ME = "termo-s0-40"
     }
     private var item: JSONObject? = null
     private var picture: Bitmap? = null
-    private var dark = false
+    private var wide: Bitmap? = null
+    private var background = Color.WHITE
+    private var ink = Color.BLACK
     private var language = "en"
+    /** true w pelnym ekranie: pasek ukryty takze po pobraniu nowej listy. */
+    var suspended = false
+        set(v) { field = v; bar.visibility = if (v || item == null) View.GONE else View.VISIBLE }
     private val dp = context.resources.displayMetrics.density
+    private fun px(v: Int) = (v * dp).toInt()
     val bar = LinearLayout(context).apply {
-        gravity = Gravity.CENTER_VERTICAL
-        minimumHeight = (48 * dp).toInt()
-        setPadding((12 * dp).toInt(), 0, (12 * dp).toInt(), 0)
+        tag = "banner"
+        gravity = Gravity.CENTER
+        setPadding(px(12), px(4), px(12), px(4))
     }
     private val prefs = context.getSharedPreferences("paker-ads", Context.MODE_PRIVATE)
     private val turn = prefs.getInt("turn", 0).also { prefs.edit().putInt("turn", it + 1).apply() }
@@ -43,19 +58,27 @@ class PakerAds(private val context: Context) {
         val bundled = context.assets.open("banners.json").bufferedReader().use { it.readText() }
         val fallback = select(bundled)
         item = fallback
-        render(dark, language)
+        picture = fallback?.let { builtIn(it) }
+        render(background, ink, language)
         thread(isDaemon = true) {
             val result = runCatching { select(download(SITE + "banners.json", 250_000).toString(Charsets.UTF_8)) }.getOrNull() ?: fallback
-            val bitmap = result?.let { b -> runCatching {
-                val path = b.optString("icon")
-                val url = URL(URL(SITE), path)
-                require(url.path.endsWith(".png", true))
-                val bytes = download(url.toString(), 200_000)
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-            }.getOrNull() }
-            Handler(Looper.getMainLooper()).post { item = result; picture = bitmap; render(dark, language) }
+            val icon = result?.let { graphic(it.optString("icon")) ?: builtIn(it) }
+            val image = result?.let { graphic(it.optString("image")) }
+            Handler(Looper.getMainLooper()).post { item = result; picture = icon; wide = image; render(background, ink, language) }
         }
     }
+    /** Ikona z paczki programu - widoczna takze bez internetu. */
+    private fun builtIn(b: JSONObject): Bitmap? = runCatching {
+        val id = b.optString("id"); require(id.matches(Regex("[a-z0-9-]+")))
+        context.assets.open("banner/$id.png").use { BitmapFactory.decodeStream(it) }
+    }.getOrNull()
+    private fun graphic(path: String): Bitmap? = runCatching {
+        require(path.isNotEmpty())
+        val source = URL(URL(SITE), path)
+        require(safe(source.toString()) && source.path.endsWith(".png", true))
+        val bytes = download(URL(URL(SITE), source.file).toString(), 200_000)
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+    }.getOrNull()
     private fun select(json: String): JSONObject? {
         val a = JSONObject(json).getJSONArray("banners")
         val list = (0 until a.length()).mapNotNull { a.optJSONObject(it) }.filter { b ->
@@ -66,7 +89,7 @@ class PakerAds(private val context: Context) {
         return if (list.isEmpty()) null else list[Math.floorMod(turn, list.size)]
     }
     private fun safe(url: String): Boolean = runCatching {
-        val u = URL(url); u.protocol == "https" && u.host == "jkusa87-art.github.io" && u.userInfo == null && (u.port == -1 || u.port == 443)
+        val u = URL(url); u.protocol == "https" && u.host in HOSTS && u.userInfo == null && (u.port == -1 || u.port == 443)
     }.getOrDefault(false)
     private fun download(url: String, limit: Int): ByteArray {
         require(safe(url))
@@ -81,21 +104,36 @@ class PakerAds(private val context: Context) {
             }
         } finally { conn.disconnect() }
     }
-    fun render(dark: Boolean, lang: String) {
-        this.dark = dark; this.language = lang
+    fun render(background: Int, ink: Int, lang: String) {
+        this.background = background; this.ink = ink; language = lang
         bar.removeAllViews()
-        val b = item ?: run { bar.visibility = View.GONE; return }
-        bar.visibility = View.VISIBLE
-        bar.setBackgroundColor(Color.parseColor(if (dark) "#1c1f26" else "#ffffff"))
-        val ink = Color.parseColor(if (dark) "#ffffff" else "#1d1d1f")
+        val b = item
+        bar.visibility = if (b == null || suspended) View.GONE else View.VISIBLE
+        if (b == null) return
+        // tlo jak reszta programu + cienka linia u gory, jak we wspolnym paker-ads.js
+        bar.background = LayerDrawable(arrayOf(ColorDrawable(LINE), ColorDrawable(background))).apply { setLayerInset(1, 0, px(1), 0, 0) }
         fun local(key: String) = b.optJSONObject(key)?.let { it.optString(lang).ifEmpty { it.optString("en") } } ?: ""
-        fun label(text: String) = TextView(context).apply { this.text = text; setTextColor(ink); textSize = 12f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-        picture?.let { bar.addView(ImageView(context).apply { setImageBitmap(it) }, LinearLayout.LayoutParams((32 * dp).toInt(), (32 * dp).toInt()).apply { marginEnd = (8 * dp).toInt() }) }
-        bar.addView(label(local("titles")).apply { typeface = Typeface.DEFAULT_BOLD })
-        bar.addView(label(local("text")).apply { setPadding((8 * dp).toInt(), 0, (8 * dp).toInt(), 0) }, LinearLayout.LayoutParams(0, -2, 1f))
-        val url = b.optString("url").replace("#biurowe", "#biuro")
-        bar.addView(label(I18n.t("open") + " ↗").apply { typeface = Typeface.DEFAULT_BOLD })
+        fun label(text: String) = TextView(context).apply {
+            this.text = text; setTextColor(ink); setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+        }
+        val wrap = LinearLayout.LayoutParams.WRAP_CONTENT
         bar.contentDescription = local("titles") + " – " + local("text")
+        val url = b.optString("url").replace("#biurowe", "#biuro")
         bar.setOnClickListener { if (safe(url)) runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
+        wide?.let {   // wlasna grafika na caly pasek
+            bar.addView(ImageView(context).apply { setImageBitmap(it); scaleType = ImageView.ScaleType.FIT_CENTER },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(40)))
+            return
+        }
+        // Wysrodkowana grupa; gdy brakuje miejsca, skraca sie tylko haslo (waga 1), nie przycisk.
+        val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+        picture?.let { row.addView(ImageView(context).apply { tag = "adIcon"; setImageBitmap(it) }, LinearLayout.LayoutParams(px(32), px(32)).apply { marginEnd = px(10) }) }
+        row.addView(label(local("titles")).apply { typeface = Typeface.DEFAULT_BOLD })
+        row.addView(label(local("text")).apply { alpha = 0.75f }, LinearLayout.LayoutParams(wrap, wrap, 1f).apply { marginStart = px(10); marginEnd = px(10) })
+        row.addView(label(I18n.t("open")).apply {
+            tag = "adOpen"; typeface = Typeface.DEFAULT_BOLD; setPadding(px(12), px(3), px(12), px(3))
+            background = GradientDrawable().apply { cornerRadius = px(20).toFloat(); setStroke(px(3) / 2, BRAND) }
+        })
+        bar.addView(row, LinearLayout.LayoutParams(wrap, wrap))
     }
 }

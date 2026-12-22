@@ -28,6 +28,8 @@ object I18n {
     fun f(key: String, vararg args: Any?): String = t(key).format(*args)
 
     private val UI = mapOf(
+        "fullscreen" to arrayOf("Pełny ekran", "Full screen", "全屏", "Vollbild", "Plein écran", "Pantalla completa", "Schermo intero", "Ecrã inteiro", "Volledig scherm", "Celá obrazovka", "Celá obrazovka", "На весь екран", "Во весь экран", "Tam ekran"),
+        "fullscreen_exit" to arrayOf("Zamknij pełny ekran", "Exit full screen", "退出全屏", "Vollbild beenden", "Quitter le plein écran", "Salir de pantalla completa", "Esci da schermo intero", "Sair do ecrã inteiro", "Volledig scherm sluiten", "Ukončit celou obrazovku", "Ukončiť celú obrazovku", "Вийти з повного екрана", "Выйти из полноэкранного режима", "Tam ekrandan çık"),
         "shutter" to arrayOf("Migawka (kalibracja)", "Shutter (calibration)", "快门校准", "Verschluss (Kalibrierung)", "Obturateur (étalonnage)", "Obturador (calibración)", "Otturatore (calibrazione)", "Obturador (calibração)", "Sluiter (kalibratie)", "Závěrka (kalibrace)", "Uzávierka (kalibrácia)", "Затвор (калібрування)", "Затвор (калибровка)", "Deklanşör (kalibrasyon)"),
         "rotate" to arrayOf("Obrót", "Rotate", "旋转", "Drehen", "Rotation", "Girar", "Ruota", "Rodar", "Draaien", "Otočit", "Otočiť", "Обернути", "Поворот", "Döndür"),
         "palette" to arrayOf("Paleta", "Palette", "调色板", "Palette", "Palette", "Paleta", "Tavolozza", "Paleta", "Palet", "Paleta", "Paleta", "Палітра", "Палитра", "Palet"),
