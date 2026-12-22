@@ -3,7 +3,7 @@ Only the public catalog and its graphics are fetched; no camera data is transmit
 """
 import json
 from pathlib import Path
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urlencode, urljoin, urlsplit
 from urllib.request import build_opener, HTTPRedirectHandler
 from PySide6 import QtCore, QtGui, QtWidgets
 
@@ -12,6 +12,22 @@ SITE = "https://pakersoft.com/"
 HOSTS = ("pakersoft.com", "jkusa87-art.github.io")
 ME = "termo-s0-40"
 HERE = Path(__file__).resolve().parent
+FEEDBACK = {
+    'pl': 'Prześlij uwagi',
+    'en': 'Send feedback',
+    'de': 'Feedback senden',
+    'fr': 'Envoyer un avis',
+    'es': 'Enviar comentarios',
+    'it': 'Invia feedback',
+    'pt': 'Enviar comentários',
+    'nl': 'Feedback sturen',
+    'cs': 'Poslat připomínky',
+    'sk': 'Poslať pripomienky',
+    'uk': 'Надіслати відгук',
+    'ru': 'Отправить отзыв',
+    'tr': 'Geri bildirim gönder',
+    'zh': '发送反馈',
+}
 
 
 def safe(url):
@@ -68,8 +84,9 @@ class Fetch(QtCore.QThread):
 
 
 class PakerBanner(QtWidgets.QWidget):
-    def __init__(self, settings, translate, parent=None, online=True):
+    def __init__(self, settings, translate, parent=None, online=True, version=""):
         super().__init__(parent)
+        self.version = version
         self.translate = translate
         self.lang = "en"
         self.item = None
@@ -86,12 +103,18 @@ class PakerBanner(QtWidgets.QWidget):
         self.open = QtWidgets.QPushButton()
         self.open.setFixedHeight(28)
         self.open.setCursor(QtCore.Qt.PointingHandCursor)
+        # „Prześlij uwagi”: Centrum zgłoszeń, skąd e-mail idzie na pakersoft@gmail.com
+        self.feedback = QtWidgets.QPushButton()
+        self.feedback.setFixedHeight(28)
+        self.feedback.setCursor(QtCore.Qt.PointingHandCursor)
+        self.feedback.clicked.connect(self.open_feedback)
         self.set_ink("#142333")
         self.open.clicked.connect(self.open_page)
         layout.addStretch(1)         # wyśrodkowana grupa, jak we wspólnym paker-ads.js
         for w in (self.image, self.title, self.sub, self.open):
             layout.addWidget(w)
         layout.addStretch(1)
+        layout.addWidget(self.feedback)
         turn = int(settings.value("bannerTurn", 0))
         settings.setValue("bannerTurn", turn + 1)
         self.item = pick(json.loads((HERE / "banners.json").read_text(encoding="utf-8")), turn)
@@ -114,6 +137,7 @@ class PakerBanner(QtWidgets.QWidget):
         self.title.setStyleSheet(f"font-weight: 600; color: {ink}")
         self.sub.setStyleSheet(f"color: {ink}")
         self.open.setStyleSheet(f"QPushButton {{ border: 2px solid #f08a24; border-radius: 13px; padding: 0 12px; font-weight: 700; background: transparent; color: {ink}; }}")
+        self.feedback.setStyleSheet(f"QPushButton {{ border: 1px solid rgba(128,128,128,150); border-radius: 13px; padding: 0 12px; font-weight: 600; background: transparent; color: {ink}; }}")
 
     def suspend(self, on):
         self.suspended = on
@@ -142,9 +166,24 @@ class PakerBanner(QtWidgets.QWidget):
         self.title.setText(local("titles"))
         self.sub.setText(local("text"))
         self.open.setText(self.translate("open"))
+        name = FEEDBACK.get(self.lang, FEEDBACK["en"])
+        self.feedback.setText("✉" if self.width() < 640 else "✉  " + name)
+        self.feedback.setToolTip(name)
+        self.feedback.setAccessibleName(name)
         self.image.setVisible(not self.icon.isNull())
         if not self.icon.isNull():
             self.image.setPixmap(self.icon.scaled(32, 32, QtCore.Qt.KeepAspectRatio, QtCore.Qt.SmoothTransformation))
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if (event.size().width() < 640) != (self.feedback.text() == "✉"):
+            self.render()
+
+    def feedback_url(self):
+        return SITE + "feedback/index.html#" + urlencode({"app": ME, "version": self.version, "platform": "Windows", "lang": "pl" if self.lang == "pl" else "en"})
+
+    def open_feedback(self):
+        QtGui.QDesktopServices.openUrl(QtCore.QUrl(self.feedback_url()))
 
     def open_page(self):
         if self.item:

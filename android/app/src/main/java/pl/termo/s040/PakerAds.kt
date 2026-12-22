@@ -50,7 +50,7 @@ class PakerAds(private val context: Context) {
     val bar = LinearLayout(context).apply {
         tag = "banner"
         gravity = Gravity.CENTER
-        setPadding(px(12), px(4), px(12), px(4))
+        setPadding(px(12), px(4), 0, px(4))
     }
     private val prefs = context.getSharedPreferences("paker-ads", Context.MODE_PRIVATE)
     private val turn = prefs.getInt("turn", 0).also { prefs.edit().putInt("turn", it + 1).apply() }
@@ -122,7 +122,8 @@ class PakerAds(private val context: Context) {
         bar.setOnClickListener { if (safe(url)) runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
         wide?.let {   // wlasna grafika na caly pasek
             bar.addView(ImageView(context).apply { setImageBitmap(it); scaleType = ImageView.ScaleType.FIT_CENTER },
-                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(40)))
+                LinearLayout.LayoutParams(0, px(40), 1f))
+            bar.addView(feedbackButton(), LinearLayout.LayoutParams(px(48), LinearLayout.LayoutParams.MATCH_PARENT))
             return
         }
         // Wysrodkowana grupa; gdy brakuje miejsca, skraca sie tylko haslo (waga 1), nie przycisk.
@@ -134,6 +135,19 @@ class PakerAds(private val context: Context) {
             tag = "adOpen"; typeface = Typeface.DEFAULT_BOLD; setPadding(px(12), px(3), px(12), px(3))
             background = GradientDrawable().apply { cornerRadius = px(20).toFloat(); setStroke(px(3) / 2, BRAND) }
         })
-        bar.addView(row, LinearLayout.LayoutParams(wrap, wrap))
+        bar.addView(row, LinearLayout.LayoutParams(0, wrap, 1f))
+        bar.addView(feedbackButton(), LinearLayout.LayoutParams(px(48), LinearLayout.LayoutParams.MATCH_PARENT))
     }
+    /** „Prześlij uwagi”: Centrum zgłoszeń, skąd e-mail idzie na pakersoft@gmail.com. Przekazujemy tylko program, wersję, platformę i język. */
+    private fun feedbackButton() = TextView(context).apply {
+        val title = FEEDBACK[language] ?: FEEDBACK.getValue("en")
+        tag = "adFeedback"; text = "✉"; gravity = Gravity.CENTER; contentDescription = title; tooltipText = title
+        setTextColor(ink); setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f); isFocusable = true
+        setOnClickListener {
+            val version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: ""
+            val url = SITE + "feedback/index.html#app=$ME&version=${Uri.encode(version)}&platform=Android&lang=${if (language == "pl") "pl" else "en"}"
+            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+        }
+    }
+    private val FEEDBACK get() = mapOf("pl" to "Prześlij uwagi", "en" to "Send feedback", "de" to "Feedback senden", "fr" to "Envoyer un avis", "es" to "Enviar comentarios", "it" to "Invia feedback", "pt" to "Enviar comentários", "nl" to "Feedback sturen", "cs" to "Poslat připomínky", "sk" to "Poslať pripomienky", "uk" to "Надіслати відгук", "ru" to "Отправить отзыв", "tr" to "Geri bildirim gönder", "zh" to "发送反馈")
 }

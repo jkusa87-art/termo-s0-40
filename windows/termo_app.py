@@ -27,7 +27,7 @@ import paker_icons
 
 APP_NAME = "Termo S0-40 by Paker"
 PAGE = "https://pakersoft.com/?app=termo-s0-40#narzedzia"
-VERSION = "0.9.1"
+VERSION = "0.9.2"
 ROWS_META = 4
 # rozmiar ramki (szer, wys z liniami danych) -> rozmiary, dla których ht301_hacklib ma parametry
 FRAME_SIZES = {(240, 184), (256, 196), (384, 292), (640, 516)}
@@ -582,7 +582,7 @@ class MainWindow(QtWidgets.QMainWindow):
         QtGui.QShortcut(QtGui.QKeySequence("F11"), self, activated=lambda: self.enter_fullscreen(not self.fullscreen))
         QtGui.QShortcut(QtGui.QKeySequence("Esc"), self, activated=lambda: self.enter_fullscreen(False))
         layout.addLayout(content, 1)
-        self.banner = PakerBanner(self.settings, t, online=not self.test_no_camera)
+        self.banner = PakerBanner(self.settings, t, online=not self.test_no_camera, version=VERSION)
         self.body.setCentralWidget(self.page)
         central = QtWidgets.QWidget()
         outer = QtWidgets.QVBoxLayout(central)
