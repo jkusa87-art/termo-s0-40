@@ -50,7 +50,7 @@ class PakerAds(private val context: Context) {
     val bar = LinearLayout(context).apply {
         tag = "banner"
         gravity = Gravity.CENTER
-        setPadding(px(12), px(4), 0, px(4))
+        setPadding(px(8), px(4), 0, px(4))
     }
     private val prefs = context.getSharedPreferences("paker-ads", Context.MODE_PRIVATE)
     private val turn = prefs.getInt("turn", 0).also { prefs.edit().putInt("turn", it + 1).apply() }
@@ -117,7 +117,7 @@ class PakerAds(private val context: Context) {
             this.text = text; setTextColor(ink); setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
         }
         val wrap = LinearLayout.LayoutParams.WRAP_CONTENT
-        bar.contentDescription = local("titles") + " – " + local("text")
+        bar.contentDescription = local("titles")
         val url = b.optString("url").replace("#biurowe", "#biuro")
         bar.setOnClickListener { if (safe(url)) runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
         wide?.let {   // wlasna grafika na caly pasek
@@ -126,15 +126,24 @@ class PakerAds(private val context: Context) {
             bar.addView(feedbackButton(), LinearLayout.LayoutParams(px(48), LinearLayout.LayoutParams.MATCH_PARENT))
             return
         }
-        // Wysrodkowana grupa; gdy brakuje miejsca, skraca sie tylko haslo (waga 1), nie przycisk.
-        val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
-        picture?.let { row.addView(ImageView(context).apply { tag = "adIcon"; setImageBitmap(it) }, LinearLayout.LayoutParams(px(32), px(32)).apply { marginEnd = px(10) }) }
-        row.addView(label(local("titles")).apply { typeface = Typeface.DEFAULT_BOLD })
-        row.addView(label(local("text")).apply { alpha = 0.75f }, LinearLayout.LayoutParams(wrap, wrap, 1f).apply { marginStart = px(10); marginEnd = px(10) })
-        row.addView(label(if (context.resources.configuration.screenWidthDp >= 560) SEE_AT[language] ?: SEE_AT.getValue("en") else "PakerSoft.com").apply {
-            tag = "adOpen"; typeface = Typeface.DEFAULT_BOLD; setPadding(px(12), px(3), px(12), px(3))
+        // Ikona, nazwa i „Zobacz na PakerSoft.com” razem na srodku; gdy ciasno: mniejsze litery, bez „by Paker”, bez ikony, na koncu sam adres.
+        val row = LinearLayout(context).apply { gravity = Gravity.CENTER }
+        val full = local("titles"); val short = full.removeSuffix(" by Paker"); val at = SEE_AT[language] ?: SEE_AT.getValue("en")
+        val title = label(full).apply { typeface = Typeface.DEFAULT_BOLD }
+        val open = label(at).apply {
+            tag = "adOpen"; typeface = Typeface.DEFAULT_BOLD; setPadding(px(10), px(3), px(10), px(3))
             background = GradientDrawable().apply { cornerRadius = px(20).toFloat(); setStroke(px(3) / 2, BRAND) }
-        })
+        }
+        val room = context.resources.displayMetrics.widthPixels - px(48 + 16)
+        val fits = listOf(Triple(14f, full, true), Triple(13f, full, true), Triple(12f, full, true), Triple(13f, short, true), Triple(12f, short, true),
+            Triple(12f, short, false), Triple(11f, short, false)).firstOrNull { (size, name, icon) ->
+            title.text = name; title.setTextSize(TypedValue.COMPLEX_UNIT_SP, size); open.setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
+            title.paint.measureText(name) + open.paint.measureText(at) + px(8 + 20 + 4) + (if (icon) px(40) else 0) <= room
+        }
+        if (fits == null) open.text = "PakerSoft.com"
+        if (fits?.third != false) picture?.let { row.addView(ImageView(context).apply { tag = "adIcon"; setImageBitmap(it) }, LinearLayout.LayoutParams(px(32), px(32)).apply { marginEnd = px(8) }) }
+        row.addView(title, LinearLayout.LayoutParams(wrap, wrap).apply { marginEnd = px(8) })
+        row.addView(open)
         bar.addView(row, LinearLayout.LayoutParams(0, wrap, 1f))
         bar.addView(feedbackButton(), LinearLayout.LayoutParams(px(48), LinearLayout.LayoutParams.MATCH_PARENT))
     }

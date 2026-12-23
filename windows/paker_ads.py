@@ -166,7 +166,7 @@ class PakerBanner(QtWidgets.QWidget):
             d = self.item.get(key, {})
             return d.get(self.lang) or d.get("en", "")
         self.title.setText(local("titles"))
-        self.sub.setText(local("text"))
+        self.sub.hide()   # sama nazwa i przycisk, bez opisu
         self.open.setText(SEE_AT.get(self.lang, SEE_AT["en"]) if self.width() >= 760 else "PakerSoft.com")
         name = FEEDBACK.get(self.lang, FEEDBACK["en"])
         self.feedback.setText("✉" if self.width() < 640 else "✉  " + name)

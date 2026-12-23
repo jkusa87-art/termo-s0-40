@@ -91,7 +91,7 @@ class TestUi(unittest.TestCase):
                 self.app.processEvents()
                 shot = w.grab().toImage()
                 for x in (w.brand, w.settings_button,
-                          w.banner.title, w.banner.sub, w.banner.open, w.banner.feedback, w.status):
+                          w.banner.title, w.banner.open, w.banner.feedback, w.status):
                     r = QtCore.QRect(x.mapTo(w, QtCore.QPoint(0, 0)), x.size()).adjusted(8, 5, -8, -5)
                     light = [shot.pixelColor(i, j).lightness() for i in range(r.left(), r.right()) for j in range(r.top(), r.bottom())]
                     if x.text():
