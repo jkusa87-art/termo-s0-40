@@ -858,9 +858,9 @@ class MainWindow(QtWidgets.QMainWindow):
     def toggle_log(self):
         self.logdock.setVisible(not self.logdock.isVisible())
 
-    # ---- folder zapisu: domyślnie Pobrane/Paker/Termo, do zmiany w ustawieniach
+    # ---- folder zapisu: domyślnie Pulpit/Paker/Termo, do zmiany w ustawieniach
     def set_folder(self, d):
-        down = QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.DownloadLocation)
+        down = QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.DesktopLocation)
         standard = os.path.normpath(os.path.join(down, "Paker", "Termo"))
         self.folder_standard = not d or os.path.normpath(d) == standard
         self.save_dir = standard if self.folder_standard else os.path.normpath(d)

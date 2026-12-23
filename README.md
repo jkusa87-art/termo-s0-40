@@ -159,7 +159,7 @@ Ta sama obsługa na komputerze – bez oprogramowania producenta i bez instalowa
 4. Podłącz kamerę do USB – program sam ją znajdzie (nawet gdy laptop ma własne kamery).
 
 Funkcje jak na telefonie: temperatury min/max/środek, **temperatura pod kursorem myszy**, obszar (przeciągnij myszą),
-obrót, palety, emisyjność, migawka, zakres, zrzut (PNG do `Pobrane\Paker\Termo` + surowe dane w `Pobrane\Paker\Termo\dane`),
+obrót, palety, emisyjność, migawka, zakres, zrzut (PNG do `Pulpit\Paker\Termo` + surowe dane w `Pulpit\Paker\Termo\dane`),
 nagrywanie MP4 do `Wideo\Termo`. Sprawdzone na Windows 11 z S0-40.
 
 Kod: `windows/termo_app.py` (Python + Qt/PySide6 + OpenCV). Budowanie paczki: `windows/zbuduj_exe.bat`
