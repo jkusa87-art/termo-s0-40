@@ -28,7 +28,7 @@ from paker_settings import SettingsDialog
 
 APP_NAME = "Termo S0-40 by Paker"
 PAGE = "https://pakersoft.com/?app=termo-s0-40#narzedzia"
-VERSION = "0.9.9"
+VERSION = "0.9.10"
 ROWS_META = 4
 # rozmiar ramki (szer, wys z liniami danych) -> rozmiary, dla których ht301_hacklib ma parametry
 FRAME_SIZES = {(240, 184), (256, 196), (384, 292), (640, 516)}
@@ -133,6 +133,39 @@ def flag_pixmap(lang, w=26, h=17, selected=False):
         q = QtGui.QPainter(faded); q.setOpacity(0.45); q.drawPixmap(0, 0, pm); q.end()
         return faded
     return pm
+
+
+class Motion:
+    """Animacja „szukam kamery”: klatki wygładzone do rozmiaru ekranu (także przy skalowaniu 125–200%), łagodnie przechodzące w siebie."""
+    HOLD, FADE = 700, 500   # ms
+
+    def __init__(self, path, still):
+        reader = QtGui.QImageReader(path)
+        self.source = []
+        while reader.canRead():
+            img = reader.read()
+            if img.isNull():
+                break
+            self.source.append(img)
+        # ostatnia klatka to zielony znak „gotowe”: przy szukaniu kamery byłaby myląca
+        self.source = self.source[:4] or [still.toImage()]
+        self.key, self.frames = None, []
+        self.clock = QtCore.QElapsedTimer(); self.clock.start()
+
+    def draw(self, p, x, y, side, ratio, ms=None):
+        px = max(1, round(side * ratio))
+        if self.key != px:
+            self.key, self.frames = px, []
+            for img in self.source:
+                pm = QtGui.QPixmap.fromImage(img.scaled(px, px, QtCore.Qt.KeepAspectRatio, QtCore.Qt.SmoothTransformation))
+                pm.setDevicePixelRatio(px / side)
+                self.frames.append(pm)
+        ms = self.clock.elapsed() if ms is None else ms
+        n, rest = divmod(ms, self.HOLD + self.FADE)
+        now, following = self.frames[n % len(self.frames)], self.frames[(n + 1) % len(self.frames)]
+        p.drawPixmap(QtCore.QPointF(x, y), now)
+        if rest > self.HOLD and following is not now:
+            p.save(); p.setOpacity((rest - self.HOLD) / self.FADE); p.drawPixmap(QtCore.QPointF(x, y), following); p.restore()
 
 
 def camera_names():
@@ -301,10 +334,10 @@ class ThermalView(QtWidgets.QWidget):
         self.status_text = ""
         self.on_drawn = None
         self.empty_logo = QtGui.QPixmap(os.path.join(HERE, "termo_logo.png"))
-        self.motion = QtGui.QMovie(os.path.join(HERE, "termo_motion.webp"))
-        self.motion.setScaledSize(QtCore.QSize(96, 96))
-        self.motion.frameChanged.connect(lambda _: self.update() if self.data is None else None)
-        self.motion.start()
+        self.motion = Motion(os.path.join(HERE, "termo_motion.webp"), self.empty_logo)
+        self.motion_timer = QtCore.QTimer(self)
+        self.motion_timer.timeout.connect(lambda: self.update() if self.data is None and self.isVisible() else None)
+        self.motion_timer.start(40)
         self.fill = False          # pełny ekran: obraz rozciągnięty na cały widok
         self.capture_height = 0    # wysokość zwykłego widoku: napisy w zrzucie/filmie nie zależą od pełnego ekranu
 
@@ -372,8 +405,8 @@ class ThermalView(QtWidgets.QWidget):
         if self.data is None:
             p.fillRect(self.rect(), self.palette_for_empty())
             p.setPen(self.parentWidget().palette().color(QtGui.QPalette.WindowText))
-            logo = self.motion.currentPixmap() if self.motion.isValid() else self.empty_logo.scaled(96, 96, QtCore.Qt.KeepAspectRatio, QtCore.Qt.SmoothTransformation)
-            p.drawPixmap((self.width() - logo.width()) // 2, max(0, self.height() // 2 - 100), logo)
+            side = max(72, min(220, self.height() // 2 - 40))
+            self.motion.draw(p, (self.width() - side) // 2, max(0, self.height() // 2 - side - 10), side, self.devicePixelRatioF())
             body = QtCore.QRect(14, self.height() // 2 + 5, max(1, self.width() - 28), max(1, self.height() // 2 - 5))
             p.drawText(body, QtCore.Qt.AlignHCenter | QtCore.Qt.AlignTop | QtCore.Qt.TextWordWrap, self.status_text or t("waiting"))
             return
