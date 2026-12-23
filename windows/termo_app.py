@@ -28,7 +28,7 @@ from paker_settings import SettingsDialog
 
 APP_NAME = "Termo S0-40 by Paker"
 PAGE = "https://pakersoft.com/?app=termo-s0-40#narzedzia"
-VERSION = "0.9.10"
+VERSION = "0.9.11"
 ROWS_META = 4
 # rozmiar ramki (szer, wys z liniami danych) -> rozmiary, dla których ht301_hacklib ma parametry
 FRAME_SIZES = {(240, 184), (256, 196), (384, 292), (640, 516)}

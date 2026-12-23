@@ -58,6 +58,8 @@ def pick(data, turn):
                and "windows" in x.get("platforms", []) and safe(x.get("url", ""))]
     return choices[turn % len(choices)] if choices else None
 
+SEE_AT = {"pl": "Zobacz na PakerSoft.com", "en": "See on PakerSoft.com", "de": "Auf PakerSoft.com ansehen", "fr": "Voir sur PakerSoft.com", "es": "Ver en PakerSoft.com", "it": "Vedi su PakerSoft.com", "pt": "Ver em PakerSoft.com", "nl": "Bekijk op PakerSoft.com", "cs": "Zobrazit na PakerSoft.com", "sk": "Zobraziť na PakerSoft.com", "uk": "Переглянути на PakerSoft.com", "ru": "Открыть на PakerSoft.com", "tr": "PakerSoft.com’da gör", "zh": "在 PakerSoft.com 查看"}
+
 
 class Fetch(QtCore.QThread):
     result = QtCore.Signal(object, bytes)
@@ -165,7 +167,7 @@ class PakerBanner(QtWidgets.QWidget):
             return d.get(self.lang) or d.get("en", "")
         self.title.setText(local("titles"))
         self.sub.setText(local("text"))
-        self.open.setText(self.translate("open"))
+        self.open.setText(SEE_AT.get(self.lang, SEE_AT["en"]) if self.width() >= 760 else "PakerSoft.com")
         name = FEEDBACK.get(self.lang, FEEDBACK["en"])
         self.feedback.setText("✉" if self.width() < 640 else "✉  " + name)
         self.feedback.setToolTip(name)
@@ -176,7 +178,8 @@ class PakerBanner(QtWidgets.QWidget):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        if (event.size().width() < 640) != (self.feedback.text() == "✉"):
+        w = event.size().width()
+        if (w < 640) != (self.feedback.text() == "✉") or (w >= 760) != (self.open.text() != "PakerSoft.com"):
             self.render()
 
     def feedback_url(self):

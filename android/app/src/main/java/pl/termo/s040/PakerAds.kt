@@ -131,7 +131,7 @@ class PakerAds(private val context: Context) {
         picture?.let { row.addView(ImageView(context).apply { tag = "adIcon"; setImageBitmap(it) }, LinearLayout.LayoutParams(px(32), px(32)).apply { marginEnd = px(10) }) }
         row.addView(label(local("titles")).apply { typeface = Typeface.DEFAULT_BOLD })
         row.addView(label(local("text")).apply { alpha = 0.75f }, LinearLayout.LayoutParams(wrap, wrap, 1f).apply { marginStart = px(10); marginEnd = px(10) })
-        row.addView(label(I18n.t("open")).apply {
+        row.addView(label(if (context.resources.configuration.screenWidthDp >= 560) SEE_AT[language] ?: SEE_AT.getValue("en") else "PakerSoft.com").apply {
             tag = "adOpen"; typeface = Typeface.DEFAULT_BOLD; setPadding(px(12), px(3), px(12), px(3))
             background = GradientDrawable().apply { cornerRadius = px(20).toFloat(); setStroke(px(3) / 2, BRAND) }
         })
@@ -149,5 +149,6 @@ class PakerAds(private val context: Context) {
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
         }
     }
+    private val SEE_AT get() = mapOf("pl" to "Zobacz na PakerSoft.com", "en" to "See on PakerSoft.com", "de" to "Auf PakerSoft.com ansehen", "fr" to "Voir sur PakerSoft.com", "es" to "Ver en PakerSoft.com", "it" to "Vedi su PakerSoft.com", "pt" to "Ver em PakerSoft.com", "nl" to "Bekijk op PakerSoft.com", "cs" to "Zobrazit na PakerSoft.com", "sk" to "Zobraziť na PakerSoft.com", "uk" to "Переглянути на PakerSoft.com", "ru" to "Открыть на PakerSoft.com", "tr" to "PakerSoft.com’da gör", "zh" to "在 PakerSoft.com 查看")
     private val FEEDBACK get() = mapOf("pl" to "Prześlij uwagi", "en" to "Send feedback", "de" to "Feedback senden", "fr" to "Envoyer un avis", "es" to "Enviar comentarios", "it" to "Invia feedback", "pt" to "Enviar comentários", "nl" to "Feedback sturen", "cs" to "Poslat připomínky", "sk" to "Poslať pripomienky", "uk" to "Надіслати відгук", "ru" to "Отправить отзыв", "tr" to "Geri bildirim gönder", "zh" to "发送反馈")
 }
