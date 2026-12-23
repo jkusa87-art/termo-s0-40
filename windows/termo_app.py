@@ -57,9 +57,9 @@ TR = {
     "range_high_btn": ("Zakres: wysoki", "Range: high", "量程：高温"),
     "log": ("Log", "Log", "日志"),
     "folder": ("Folder", "Folder", "文件夹"),
-    "hint": ("Mysz: temperatura w punkcie.\nObszar: przeciągnij myszą.\nZrzuty: Obrazy\\Termo\nFilmy: Wideo\\Termo",
-             "Mouse: temperature at the point.\nArea: drag with the mouse.\nSnapshots: Pictures\\Termo\nVideos: Videos\\Termo",
-             "鼠标：显示该点温度。\n区域：用鼠标拖动。\n截图：图片\\Termo\n视频：视频\\Termo"),
+    "hint": ("Mysz: temperatura w punkcie.\nObszar: przeciągnij myszą.",
+             "Mouse: temperature at the point.\nArea: drag with the mouse.",
+             "鼠标：显示该点温度。\n区域：用鼠标拖动。"),
     "searching": ("Szukam kamery termowizyjnej…", "Searching for a thermal camera…", "正在搜索热像仪…"),
     "no_camera": ("Brak kamery – podłącz kamerę termowizyjną do USB", "No camera – connect a thermal camera to USB",
                   "未检测到相机 – 请将热像仪连接到 USB"),
@@ -542,10 +542,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.theme = self.settings.value("theme", "system")
         self.test_no_camera = getattr(args, "no_camera", False)
 
-        pics = QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.PicturesLocation)
-        vids = QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.MoviesLocation)
-        self.pic_dir = os.path.normpath(os.path.join(pics, "Termo"))
-        self.vid_dir = os.path.normpath(os.path.join(vids, "Termo"))
+        self.set_folder(self.settings.value("save_dir", "") or "")
 
         side = QtWidgets.QWidget()
         grid = QtWidgets.QGridLayout(side)
@@ -566,7 +563,7 @@ class MainWindow(QtWidgets.QMainWindow):
         btn("snapshot", self.snapshot, 3, 0)
         self.btn_range = btn("range", self.toggle_range, 3, 1)
         btn("log", self.toggle_log, 4, 0)
-        btn("folder", lambda: os.startfile(self.pic_dir) if os.path.isdir(self.pic_dir) else None, 4, 1)
+        btn("folder", self.open_folder, 4, 1)
         btn("fullscreen", lambda: self.enter_fullscreen(True), 5, 0, 2)
         grid.setRowStretch(6, 1)
         self.hint = hint = QtWidgets.QLabel()
@@ -861,6 +858,25 @@ class MainWindow(QtWidgets.QMainWindow):
     def toggle_log(self):
         self.logdock.setVisible(not self.logdock.isVisible())
 
+    # ---- folder zapisu: domyślnie Pobrane/Paker/Termo, do zmiany w ustawieniach
+    def set_folder(self, d):
+        down = QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.DownloadLocation)
+        standard = os.path.normpath(os.path.join(down, "Paker", "Termo"))
+        self.folder_standard = not d or os.path.normpath(d) == standard
+        self.save_dir = standard if self.folder_standard else os.path.normpath(d)
+        self.settings.setValue("save_dir", "" if self.folder_standard else self.save_dir)
+
+    def ready_folder(self):
+        try:
+            os.makedirs(self.save_dir, exist_ok=True)
+        except OSError:  # np. odłączony dysk
+            self.set_folder("")
+            os.makedirs(self.save_dir, exist_ok=True)
+        return self.save_dir
+
+    def open_folder(self):
+        QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(self.ready_folder()))
+
     def stamp(self):
         return "termo_" + time.strftime("%Y%m%d_%H%M%S")
 
@@ -868,11 +884,11 @@ class MainWindow(QtWidgets.QMainWindow):
         d = self.view.data
         if d is None:
             return
-        os.makedirs(os.path.join(self.pic_dir, "dane"), exist_ok=True)
+        os.makedirs(os.path.join(self.ready_folder(), "dane"), exist_ok=True)
         name = self.stamp()
-        png = os.path.join(self.pic_dir, name + ".png")
+        png = os.path.join(self.save_dir, name + ".png")
         self.view.render_image(1600, 900).save(png)
-        base = os.path.join(self.pic_dir, "dane", name)
+        base = os.path.join(self.save_dir, "dane", name)
         d["source"].astype("<u2").tofile(base + ".raw")
         d["T"].astype("<f4").tofile(base + "_C.f32")
         info, T = d["info"], d["T"]
@@ -894,8 +910,7 @@ class MainWindow(QtWidgets.QMainWindow):
             return
         if self.view.data is None:
             return
-        os.makedirs(self.vid_dir, exist_ok=True)
-        self.rec_name = os.path.join(self.vid_dir, self.stamp() + ".mp4")
+        self.rec_name = os.path.join(self.ready_folder(), self.stamp() + ".mp4")
         # H.264 przez Media Foundation (wbudowane w Windows); zapasowo mp4v przez ffmpeg, jeśli jest
         self.writer = cv2.VideoWriter(self.rec_name, cv2.CAP_MSMF, cv2.VideoWriter_fourcc(*"H264"), 25, (1280, 720))
         if not self.writer.isOpened():

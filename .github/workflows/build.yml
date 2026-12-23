@@ -244,5 +244,5 @@ jobs:
           test -f dist/TermoS040-0.9.10-windows.zip
           test -f dist/Termo-Windows.exe
           (cd dist && sha256sum *.apk *.zip *.exe > SHA256SUMS.txt)
-          gh release create v0.9.10 dist/* --target "$GITHUB_SHA" --title "Termo S0-40 by Paker 0.9.10" --notes "Android: Menedżer Paker znowu pobiera i aktualizuje Termo (poprawiona nazwa pliku). / Android: Paker Manager can download and update Termo again (file name fixed)."
+          gh release create v0.9.10 dist/* --target "$GITHUB_SHA" --title "Termo S0-40 by Paker 0.9.10" --notes "Wyraźna, płynna animacja w środku okna. Zrzuty i filmy zapisują się w Pobrane/Paker/Termo, a folder można zmienić w ustawieniach. / Sharp, smooth animation in the middle of the window. Snapshots and videos are saved in Downloads/Paker/Termo; change the folder in Settings."
 

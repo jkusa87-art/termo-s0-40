@@ -6,7 +6,6 @@ import android.app.AlertDialog
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.ClipData
-import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -27,8 +26,6 @@ import android.graphics.Color
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.os.Bundle
-import android.os.Environment
-import android.provider.MediaStore
 import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
@@ -312,11 +309,19 @@ class MainActivity : Activity() {
     @Suppress("DEPRECATION")
     override fun onBackPressed() { if (fullscreen) enterFullscreen(false) else super.onBackPressed() }
 
+    /** Folder zapisu: domyslnie Pobrane/Paker/Termo. */
+    private fun folder() {
+        dialog().setTitle(I18n.t("save_folder")).setMessage(PakerFolder.label(this))
+            .setPositiveButton(I18n.t("folder_change")) { _, _ -> PakerFolder.Js(this).pick() }
+            .setNeutralButton(I18n.t("folder_default")) { _, _ -> PakerFolder.choose(this, null) }
+            .setNegativeButton(I18n.t("cancel"), null).show()
+    }
+
     private fun settings() {
         val modes = listOf("system", "light", "dark"); val saved = prefs.getString("lang", null)
         PakerSettings(this, dark()).show(I18n.t("settings"), I18n.t("cancel"), modes.map { I18n.t("theme_" + it) }, modes.indexOf(theme), I18n.t("language"), I18n.t("language_system"),
             I18n.Lang.entries.map { it.code to it.label }, saved,
-            listOf<Pair<String, () -> Unit>>(I18n.t("page") to { page() }, I18n.t("about") to {
+            listOf<Pair<String, () -> Unit>>((I18n.t("save_folder") + ": " + PakerFolder.label(this)) to { folder() }, I18n.t("page") to { page() }, I18n.t("about") to {
                 dialog().setTitle(I18n.APP_NAME).setMessage("v" + packageManager.getPackageInfo(packageName, 0).versionName + "\nPaker · pakersoft.com · GPL-3.0\nhttps://github.com/jkusa87-art/termo-s0-40").setPositiveButton("OK", null).show(); Unit }),
             onTheme = { theme = modes[it]; prefs.edit().putString("theme", theme).apply(); applyTheme(); applyTexts() },
             onLanguage = { code -> I18n.set(I18n.Lang.entries.firstOrNull { it.code == code }, prefs); applyTexts(); applyTheme() })
@@ -551,7 +556,7 @@ class MainActivity : Activity() {
         val ok = recorder.stop()
         requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR
         applyTexts()
-        toast(if (ok) I18n.f("saved", "Movies/Termo/${recorder.name}.mp4") else I18n.t("rec_empty"))
+        toast(if (ok) I18n.f("saved", PakerFolder.label(this) + "/${recorder.name}.mp4") else I18n.t("rec_empty"))
     }
 
     private fun recordFrame() {
@@ -571,15 +576,9 @@ class MainActivity : Activity() {
         val w = 1600; val h = 900
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         Canvas(out).apply { drawColor(Color.BLACK); view.drawContent(this, w, h, h.toFloat() / view.captureHeight, showStatus = true) }
-        val cv = ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, "$name.png")
-            put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-            put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Termo")
-        }
-        val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv) ?: return
-        contentResolver.openOutputStream(uri)?.use { out.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        PakerFolder.save(this, "$name.png", "image/png") { out.compress(Bitmap.CompressFormat.PNG, 100, it) } ?: return
         saveRaw(name, f)
-        toast(I18n.f("snap_saved", "Pictures/Termo/$name.png", f.tMax))
+        toast(I18n.f("snap_saved", PakerFolder.label(this) + "/$name.png", f.tMax))
     }
 
     /** Surowa klatka (uint16 LE, 256x196) + temperatury z Kotlina (float32 LE, 256x192) do porownania z Pythonem. */
@@ -601,30 +600,17 @@ class MainActivity : Activity() {
                 f.tAir, f.tRefl, f.correctionM, f.correctionB, view.rotation90 * 90)
 
     // ---------------- udostepnianie ----------------
-    /** Zapisuje pomiar w publicznym Download/Termo, gdzie widzi go przegladarka i inne programy. */
+    /** Zapisuje pomiar w folderze zapisu (Download/Paker/Termo), gdzie widzi go przegladarka i inne programy. */
     internal fun exportMeasurement(f: ThermalFrame, name: String): Uri? {
-        val cv = ContentValues().apply {
-            put(MediaStore.Downloads.DISPLAY_NAME, "$name.termo")
-            put(MediaStore.Downloads.MIME_TYPE, "application/octet-stream")
-            put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Termo")
-        }
-        var uri: Uri? = null
-        return try {
-            uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv) ?: return null
-            contentResolver.openOutputStream(uri)!!.use { it.write(MeasurementFile.pack(f.source, describe(f))) }
-            uri
-        } catch (e: Exception) {
-            log("udostepnianie: $e")
-            uri?.let { u -> runCatching { contentResolver.delete(u, null, null) } }
-            null
-        }
+        val data = try { MeasurementFile.pack(f.source, describe(f)) } catch (e: Exception) { log("udostepnianie: $e"); return null }
+        return PakerFolder.save(this, "$name.termo", "application/octet-stream") { it.write(data) }
     }
 
     private fun shareMeasurement() {
         val f = view.current() ?: run { toast(I18n.t("no_image")); return }
         val name = stamp()
         val uri = exportMeasurement(f, name) ?: run { toast(I18n.t("share_fail")); return }
-        dialog().setTitle(I18n.t("share")).setMessage(I18n.f("share_saved", "Download/Termo/$name.termo"))
+        dialog().setTitle(I18n.t("share")).setMessage(I18n.f("share_saved", PakerFolder.label(this) + "/$name.termo"))
             .setPositiveButton(I18n.t("share_web")) { _, _ -> openLink(Intent(Intent.ACTION_VIEW, Uri.parse("https://pakersoft.com/termo/"))) }
             .setNegativeButton(I18n.t("share_send")) { _, _ ->
                 val send = Intent(Intent.ACTION_SEND).setType("application/octet-stream").putExtra(Intent.EXTRA_STREAM, uri)

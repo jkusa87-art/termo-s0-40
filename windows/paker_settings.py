@@ -6,6 +6,8 @@ import paker_icons
 SYSTEM = {"pl": "System", "en": "System", "zh": "系统", "de": "System", "fr": "Système", "es": "Sistema", "it": "Sistema", "pt": "Sistema",
           "nl": "Systeem", "cs": "Systém", "sk": "Systém", "uk": "Система", "ru": "Система", "tr": "Sistem"}
 
+FOLDER = {'en': ('Save folder', 'Change', 'Default'), 'pl': ('Folder zapisu', 'Zmień', 'Domyślny'), 'de': ('Speicherordner', 'Ändern', 'Standard'), 'fr': ('Dossier d’enregistrement', 'Modifier', 'Par défaut'), 'es': ('Carpeta de guardado', 'Cambiar', 'Predeterminada'), 'it': ('Cartella di salvataggio', 'Cambia', 'Predefinita'), 'pt': ('Pasta de gravação', 'Alterar', 'Predefinida'), 'nl': ('Opslagmap', 'Wijzigen', 'Standaard'), 'cs': ('Složka pro ukládání', 'Změnit', 'Výchozí'), 'sk': ('Priečinok na ukladanie', 'Zmeniť', 'Predvolený'), 'uk': ('Папка збереження', 'Змінити', 'Типова'), 'ru': ('Папка сохранения', 'Изменить', 'По умолчанию'), 'tr': ('Kayıt klasörü', 'Değiştir', 'Varsayılan'), 'zh': ('保存文件夹', '更改', '默认')}
+
 
 class SettingsDialog(QtWidgets.QDialog):
     """Zmiany działają od razu; okno zamyka OK, Enter, Esc albo X."""
@@ -31,6 +33,18 @@ class SettingsDialog(QtWidgets.QDialog):
         for i, code in enumerate(("auto", *names)):
             grid.addWidget(self._button(self.langs, code, lambda c=code: self._language(c)), i // 2, i % 2)
         root.addLayout(grid)
+        self.fhead = QtWidgets.QLabel()
+        self.fhead.setContentsMargins(0, 8, 0, 0)
+        root.addWidget(self.fhead)
+        frow = QtWidgets.QHBoxLayout()
+        frow.setSpacing(8)
+        self.folder = {}
+        for key, action in (("open", owner.open_folder), ("pick", self._pick), ("reset", lambda: self._folder(""))):
+            b = self._button(self.folder, key, action)
+            b.setCheckable(False)
+            b.setMinimumWidth(0)
+            frow.addWidget(b, 1 if key == "open" else 0)
+        root.addLayout(frow)
         foot = QtWidgets.QHBoxLayout()
         self.link = QtWidgets.QLabel()
         self.link.linkActivated.connect(lambda _: QtGui.QDesktopServices.openUrl(QtCore.QUrl(page)))
@@ -67,6 +81,15 @@ class SettingsDialog(QtWidgets.QDialog):
         self.owner.set_language(None if code == "auto" else code)
         self.refresh()
 
+    def _pick(self):
+        d = QtWidgets.QFileDialog.getExistingDirectory(self, FOLDER[self.lang()][0], self.owner.ready_folder())
+        if d:
+            self._folder(d)
+
+    def _folder(self, d):
+        self.owner.set_folder(d)
+        self.refresh()
+
     def refresh(self):
         t, o, dark = self.t, self.owner, self.owner._dark
         ink, back, line, on = ("#f1f5f9", "#253345", "#46586d", "#3d2f1e") if dark else ("#142333", "#ffffff", "#c3cdd8", "#fff1e0")
@@ -86,5 +109,13 @@ class SettingsDialog(QtWidgets.QDialog):
             b.setIcon(paker_icons.flag(code, ink))
             b.setIconSize(QtCore.QSize(24, 24))
             b.setChecked(self.language == code)
+        name, change, default = FOLDER[self.lang()]
+        self.fhead.setText(f"<b>{name}</b>")
+        path = self.folder["open"]
+        path.setToolTip(o.save_dir)
+        path.setText(path.fontMetrics().elidedText(o.save_dir, QtCore.Qt.ElideMiddle, 250))
+        self.folder["pick"].setText(change)
+        self.folder["reset"].setText(default)
+        self.folder["reset"].setVisible(not o.folder_standard)
         self.head.setText(f"<b>{t('language')}</b>")
         self.link.setText(f"<a href='x' style='color: {'#7dbbff' if dark else '#0b63b8'}'>{t('page')}</a> · {self.version}")

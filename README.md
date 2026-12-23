@@ -96,9 +96,9 @@ już tylko aplikacje 64-bitowe (np. Pixel 9a). Dlatego powstała ta aplikacja �
 - **Paleta** – INFERNO, JET, TURBO, HOT, BONE,
 - **Emisyjność** – wybór materiału (skóra, farba, beton, drewno, metal…),
 - **Migawka** (kalibracja), **Zakres** normalny (-20…120 °C) / wysoki (-20…450 °C),
-- **Zrzut** – PNG z temperaturami do *Pictures/Termo* (+ surowa klatka do analizy),
+- **Zrzut** – PNG z temperaturami do *Download/Paker/Termo* (+ surowa klatka do analizy),
 - **Pełny ekran** – sam obraz rozciągnięty na cały ekran; wyjście: ✕ albo Wstecz (Windows: F11, Esc),
-- **Nagraj** – film MP4 1280×720 do *Movies/Termo*.
+- **Nagraj** – film MP4 1280×720 do *Download/Paker/Termo*.
 
 ![Obszar i nagrywanie](docs/android_obszar_nagrywanie.png)
 
@@ -159,7 +159,7 @@ Ta sama obsługa na komputerze – bez oprogramowania producenta i bez instalowa
 4. Podłącz kamerę do USB – program sam ją znajdzie (nawet gdy laptop ma własne kamery).
 
 Funkcje jak na telefonie: temperatury min/max/środek, **temperatura pod kursorem myszy**, obszar (przeciągnij myszą),
-obrót, palety, emisyjność, migawka, zakres, zrzut (PNG do `Obrazy\Termo` + surowe dane w `Obrazy\Termo\dane`),
+obrót, palety, emisyjność, migawka, zakres, zrzut (PNG do `Pobrane\Paker\Termo` + surowe dane w `Pobrane\Paker\Termo\dane`),
 nagrywanie MP4 do `Wideo\Termo`. Sprawdzone na Windows 11 z S0-40.
 
 Kod: `windows/termo_app.py` (Python + Qt/PySide6 + OpenCV). Budowanie paczki: `windows/zbuduj_exe.bat`
@@ -296,7 +296,7 @@ on a **Google Pixel 9a with Android 16** ("UnknowDevice"), and the older 32-bit 
 - Android: bez zmian w działaniu, tylko wspólny numer wersji.
 
 ## 0.9
-- Android: **Udostępnij pomiar** zapisuje bieżącą klatkę z opisem jako jeden plik `.termo` w `Download/Termo` i pozwala go wysłać albo otworzyć na https://pakersoft.com/termo/. Format: surowa klatka uint16 LE, znacznik `\nTERMO1\n`, opis `klucz=wartość`.
+- Android: **Udostępnij pomiar** zapisuje bieżącą klatkę z opisem jako jeden plik `.termo` w `Download/Paker/Termo` i pozwala go wysłać albo otworzyć na https://pakersoft.com/termo/. Format: surowa klatka uint16 LE, znacznik `\nTERMO1\n`, opis `klucz=wartość`.
 
 ## 0.8
 - Przycisk **Pełny ekran** na Androidzie i w Windows. Obraz jest rozciągany bez zachowania proporcji; pomiary, zrzuty i nagrania pozostają bez zmian.
