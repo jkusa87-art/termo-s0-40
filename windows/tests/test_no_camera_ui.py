@@ -90,7 +90,7 @@ class TestUi(unittest.TestCase):
                 w.set_theme(mode)
                 self.app.processEvents()
                 shot = w.grab().toImage()
-                for x in (w.brand, w.lang_button, w.theme_button, w.settings_button,
+                for x in (w.brand, w.settings_button,
                           w.banner.title, w.banner.sub, w.banner.open, w.banner.feedback, w.status):
                     r = QtCore.QRect(x.mapTo(w, QtCore.QPoint(0, 0)), x.size()).adjusted(8, 5, -8, -5)
                     light = [shot.pixelColor(i, j).lightness() for i in range(r.left(), r.right()) for j in range(r.top(), r.bottom())]
@@ -101,16 +101,29 @@ class TestUi(unittest.TestCase):
                 out = os.environ.get('TERMO_SHOTS')
                 if out:
                     w.grab().save(os.path.join(out, f'win_{mode}.png'))
-            # Standard rodziny: koła 36 px, 8 px od góry, 12 px od prawej, od prawej ustawienia, tryb, język.
-            place = [QtCore.QRect(b.mapTo(w, QtCore.QPoint(0, 0)), b.size()) for b in (w.settings_button, w.theme_button, w.lang_button)]
-            self.assertEqual([(r.width(), r.height(), r.y()) for r in place], [(36, 36, 8)] * 3)
-            self.assertEqual([w.width() - r.x() - r.width() for r in place], [12, 56, 100])
-            flags = []
-            for code in LANGS:
-                w.set_language(code)
-                self.assertFalse(w.lang_button.text())
-                flags.append(bytes(w.lang_button.icon().pixmap(32, 32).toImage().constBits()))
-            self.assertEqual(len(set(flags)), 14)
+            # Standard rodziny: w rogu jest tylko koło zębate 36 px, 8 px od góry i 12 px od prawej.
+            self.assertEqual(w.head.findChildren(QtWidgets.QToolButton), [w.settings_button])
+            r = QtCore.QRect(w.settings_button.mapTo(w, QtCore.QPoint(0, 0)), w.settings_button.size())
+            self.assertEqual((r.width(), r.height(), r.y(), w.width() - r.x() - r.width()), (36, 36, 8, 12))
+            d = w.settings_dialog()
+            d.show()
+            self.assertEqual((len(d.modes), len(d.langs)), (3, 15))
+            for mode in ('dark', 'light'):
+                d.modes[mode].click()
+                self.assertEqual((w.theme, d.modes[mode].isChecked(), d.modes['system'].isChecked()), (mode, True, False))
+                for code in LANGS:
+                    d.langs[code].click()
+                    self.app.processEvents()
+                    self.assertEqual([c for c, b in d.langs.items() if b.isChecked()], [code])
+                    for b in (*d.modes.values(), *d.langs.values(), d.ok):
+                        self.assertEqual(b.height(), 40)
+                        self.assertLessEqual(b.fontMetrics().horizontalAdvance(b.text()) + (54 if b is not d.ok else 24), b.width(), (code, b.text()))
+                    if out and code in ('pl', 'de'):
+                        d.grab().save(os.path.join(out, f'win_ustawienia_{mode}_{code}.png'))
+            d.langs['auto'].click()
+            self.assertIsNone(w.settings.value('lang', None))
+            d.ok.click()
+            self.assertFalse(d.isVisible())
             for log in (False, True):
                 w.logdock.setVisible(log)
                 self.app.processEvents()
