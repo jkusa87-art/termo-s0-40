@@ -76,7 +76,7 @@ class MainActivity : Activity() {
     private lateinit var root: LinearLayout
     private lateinit var side: LinearLayout
     private lateinit var main: LinearLayout
-    private lateinit var left: FrameLayout
+    private lateinit var picture: FrameLayout
     private lateinit var header: LinearLayout
     private lateinit var settingsButton: Button
     private lateinit var empty: LinearLayout
@@ -223,13 +223,13 @@ class MainActivity : Activity() {
             background = circle(Color.argb(150, 0, 0, 0), 22); visibility = View.GONE
             setOnClickListener { enterFullscreen(false) }
         }
-        left = FrameLayout(this).apply {
+        picture = FrameLayout(this).apply {
             addView(view, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             addView(empty, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             addView(logView, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.TOP))
             addView(exitFullscreen, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP or Gravity.LEFT))
         }
-        main = LinearLayout(this).apply { addView(left); addView(side) }
+        main = LinearLayout(this).apply { addView(picture); addView(side) }
         arrange()
         fun headerButton(action: () -> Unit) = Button(this).apply {
             minHeight = 0; minimumHeight = 0; minWidth = 0; minimumWidth = 0
@@ -268,7 +268,7 @@ class MainActivity : Activity() {
     private fun arrange() {
         val tall = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
         main.orientation = if (tall) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
-        left.layoutParams = if (tall) LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f) else LinearLayout.LayoutParams(0, MATCH_PARENT, 1f)
+        picture.layoutParams = if (tall) LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f) else LinearLayout.LayoutParams(0, MATCH_PARENT, 1f)
         side.layoutParams = if (tall) LinearLayout.LayoutParams(MATCH_PARENT, minOf(dp(306), dp(resources.configuration.screenHeightDp) * 45 / 100)) else LinearLayout.LayoutParams(dp(250), MATCH_PARENT)
         turnPicture()
     }
