@@ -239,7 +239,7 @@ class MainActivity : Activity() {
             addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.termo_logo) }, LinearLayout.LayoutParams(dp(32), dp(32)))
             addView(LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, dp(8), 0)
-                addView(TextView(this@MainActivity).apply { text = I18n.APP_NAME; textSize = 16f; typeface = android.graphics.Typeface.DEFAULT_BOLD; maxLines = 1; tag = "appTitle" })
+                addView(TextView(this@MainActivity).apply { text = PakerIcons.named(I18n.APP_NAME); textSize = 16f; typeface = android.graphics.Typeface.DEFAULT_BOLD; maxLines = 1; tag = "appTitle" })
                 addView(TextView(this@MainActivity).apply { textSize = 12f; alpha = 0.7f; maxLines = 1; tag = "appTagline" })
             }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             for (b in listOf(settingsButton)) addView(b, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginStart = dp(6) })
