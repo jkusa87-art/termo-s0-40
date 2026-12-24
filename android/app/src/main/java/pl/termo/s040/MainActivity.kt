@@ -235,9 +235,13 @@ class MainActivity : Activity() {
         }
         settingsButton = headerButton { settings() }.apply { tag = "settings" }
         header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(5), dp(12), dp(5))
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(2), dp(12), dp(2)); minimumHeight = dp(if (resources.configuration.screenHeightDp < 480) 44 else 52)
             addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.termo_logo) }, LinearLayout.LayoutParams(dp(32), dp(32)))
-            addView(TextView(this@MainActivity).apply { text = I18n.APP_NAME; textSize = 16f; setPadding(dp(8),0,dp(8),0); tag = "appTitle" }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, dp(8), 0)
+                addView(TextView(this@MainActivity).apply { text = I18n.APP_NAME; textSize = 16f; typeface = android.graphics.Typeface.DEFAULT_BOLD; maxLines = 1; tag = "appTitle" })
+                addView(TextView(this@MainActivity).apply { textSize = 12f; alpha = 0.7f; maxLines = 1; tag = "appTagline" })
+            }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             for (b in listOf(settingsButton)) addView(b, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginStart = dp(6) })
         }
         banner = PakerAds(this)
@@ -344,7 +348,7 @@ class MainActivity : Activity() {
         root.post { window.insetsController?.setSystemBarsAppearance(if (dark()) 0 else light, light) }
         root.setBackgroundColor(panel()); header.setBackgroundColor(panel()); side.setBackgroundColor(panel()); empty.setBackgroundColor(panel())
         emptyText.setTextColor(ink()); status.setTextColor(ink())
-        (header.findViewWithTag<TextView>("appTitle")).setTextColor(ink())
+        (header.findViewWithTag<TextView>("appTitle")).setTextColor(ink()); (header.findViewWithTag<TextView>("appTagline")).setTextColor(ink())
         for (b in listOf(retry)) { b.background = circle(surface()); b.setTextColor(ink()) }
         applyControls()
         banner.render(panel(), ink(), I18n.lang.code)
@@ -361,6 +365,7 @@ class MainActivity : Activity() {
     }
 
     private fun applyTexts() {
+        header.findViewWithTag<TextView>("appTagline").text = I18n.t("tagline")
         for ((b, key) in buttons) b.text = I18n.t(key)
         btnArea.text = I18n.t("area") + if (view.areaMode) " ✓" else ""
         btnRec.text = I18n.t(if (recorder.active) "stop" else "record")

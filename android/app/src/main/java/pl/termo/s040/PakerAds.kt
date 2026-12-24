@@ -31,7 +31,7 @@ class PakerAds(private val context: Context) {
         /** Obecny adres strony. Stary (github.io) przekierowuje, a pobieranie celowo nie idzie za przekierowaniami. */
         const val SITE = "https://pakersoft.com/"
         private val HOSTS = setOf("pakersoft.com", "jkusa87-art.github.io")
-        const val HEIGHT = 44                                   // dp, wspolna wysokosc paska
+        const val HEIGHT = 48                                   // dp, wspolna wysokosc paska
         private val BRAND = Color.parseColor("#f08a24")
         private val LINE = Color.argb(90, 128, 128, 128)
         const val ME = "termo-s0-40"
@@ -135,7 +135,7 @@ class PakerAds(private val context: Context) {
             bar.addView(feedbackButton(), LinearLayout.LayoutParams(px(48), LinearLayout.LayoutParams.MATCH_PARENT))
             return
         }
-        // Ikona, nazwa i „Zobacz na PakerSoft.com” razem na srodku; gdy ciasno: mniejsze litery, bez „by Paker”, bez ikony, na koncu sam adres.
+        // Ikona, nazwa i „Zobacz na PakerSoft.com” razem na srodku; gdy ciasno: mniejsze litery, bez „by Paker”, na koncu sam adres.
         val row = LinearLayout(context).apply { gravity = Gravity.CENTER }
         val full = local("titles"); val short = full.removeSuffix(" by Paker"); val at = SEE_AT[language] ?: SEE_AT.getValue("en")
         val title = label(full).apply { typeface = Typeface.DEFAULT_BOLD }
@@ -145,7 +145,7 @@ class PakerAds(private val context: Context) {
         }
         val room = context.resources.displayMetrics.widthPixels - px(48 + 16)
         val fits = listOf(Triple(14f, full, true), Triple(13f, full, true), Triple(12f, full, true), Triple(13f, short, true), Triple(12f, short, true),
-            Triple(12f, short, false), Triple(11f, short, false)).firstOrNull { (size, name, icon) ->
+            Triple(11f, short, true), Triple(10.5f, short, true)).firstOrNull { (size, name, icon) ->
             title.text = name; title.setTextSize(TypedValue.COMPLEX_UNIT_SP, size); open.setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
             title.paint.measureText(name) + open.paint.measureText(at) + px(8 + 20 + 4) + (if (icon) px(40) else 0) <= room
         }
@@ -160,7 +160,9 @@ class PakerAds(private val context: Context) {
     private fun feedbackButton() = TextView(context).apply {
         val title = FEEDBACK[language] ?: FEEDBACK.getValue("en")
         tag = "adFeedback"; text = "✉"; gravity = Gravity.CENTER; contentDescription = title; tooltipText = title
-        setTextColor(ink); setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f); isFocusable = true
+        setTextColor(ink); setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f); setPadding(0, 0, 0, px(1)); isFocusable = true
+        val v = px(if (slim) 2 else 9)
+        background = android.graphics.drawable.InsetDrawable(GradientDrawable().apply { shape = GradientDrawable.OVAL; setStroke(px(1), Color.argb(150, 128, 128, 128)) }, px(9), v, px(9), v)
         setOnClickListener {
             val version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: ""
             val url = SITE + "feedback/index.html#app=$ME&version=${Uri.encode(version)}&platform=Android&lang=${if (language == "pl") "pl" else "en"}"
