@@ -43,7 +43,7 @@ class FullscreenTest {
         val bar = root.findViewWithTag<View>("banner")
         assertFalse(a.fullscreen)
         assertTrue(bar.isShown)
-        assertEquals((48 * a.resources.displayMetrics.density).toInt(), bar.height)
+        assertEquals(a.resources.configuration.let { if (it.screenHeightDp < 480 && it.screenWidthDp >= 560) 32 else PakerAds.HEIGHT }.let { (it * a.resources.displayMetrics.density).toInt() }, bar.height)
         assertNotNull("ikona banera bez internetu", root.findViewWithTag<View>("adIcon"))
         val open = root.findViewWithTag<TextView>("adOpen")
         assertTrue("przycisk banera ucięty", open.right <= (open.parent as View).width && open.layout.getEllipsisCount(0) == 0)
