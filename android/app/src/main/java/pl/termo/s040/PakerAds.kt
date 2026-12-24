@@ -31,7 +31,7 @@ class PakerAds(private val context: Context) {
         /** Obecny adres strony. Stary (github.io) przekierowuje, a pobieranie celowo nie idzie za przekierowaniami. */
         const val SITE = "https://pakersoft.com/"
         private val HOSTS = setOf("pakersoft.com", "jkusa87-art.github.io")
-        const val HEIGHT = 48                                   // dp, wspolna wysokosc paska
+        const val HEIGHT = 44                                   // dp, wspolna wysokosc paska
         private val BRAND = Color.parseColor("#f08a24")
         private val LINE = Color.argb(90, 128, 128, 128)
         const val ME = "termo-s0-40"
@@ -45,12 +45,21 @@ class PakerAds(private val context: Context) {
     /** true w pelnym ekranie: pasek ukryty takze po pobraniu nowej listy. */
     var suspended = false
         set(v) { field = v; bar.visibility = if (v || item == null) View.GONE else View.VISIBLE }
+    /** Telefon trzymany bokiem: cienki pasek. */
+    private val slim get() = context.resources.configuration.let { it.screenHeightDp < 480 && it.screenWidthDp >= 560 }
+    val height get() = px(if (slim) 32 else HEIGHT)
+    /** Tlo paska siega krawedzi ekranu, tresc zostaje w bezpiecznym polu. */
+    fun edge(left: Int, right: Int) {
+        val lp = bar.layoutParams as? LinearLayout.LayoutParams ?: return
+        lp.leftMargin = -left; lp.rightMargin = -right; lp.height = height; bar.layoutParams = lp
+        bar.setPadding(px(8) + left, 0, right, 0)
+    }
     private val dp = context.resources.displayMetrics.density
     private fun px(v: Int) = (v * dp).toInt()
     val bar = LinearLayout(context).apply {
         tag = "banner"
         gravity = Gravity.CENTER
-        setPadding(px(8), px(4), 0, px(4))
+        setPadding(px(8), 0, 0, 0)
     }
     private val prefs = context.getSharedPreferences("paker-ads", Context.MODE_PRIVATE)
     private val turn = prefs.getInt("turn", 0).also { prefs.edit().putInt("turn", it + 1).apply() }
@@ -131,7 +140,7 @@ class PakerAds(private val context: Context) {
         val full = local("titles"); val short = full.removeSuffix(" by Paker"); val at = SEE_AT[language] ?: SEE_AT.getValue("en")
         val title = label(full).apply { typeface = Typeface.DEFAULT_BOLD }
         val open = label(at).apply {
-            tag = "adOpen"; typeface = Typeface.DEFAULT_BOLD; setPadding(px(10), px(3), px(10), px(3))
+            tag = "adOpen"; typeface = Typeface.DEFAULT_BOLD; setPadding(px(10), px(if (slim) 1 else 3), px(10), px(if (slim) 1 else 3))
             background = GradientDrawable().apply { cornerRadius = px(20).toFloat(); setStroke(px(3) / 2, BRAND) }
         }
         val room = context.resources.displayMetrics.widthPixels - px(48 + 16)
@@ -141,7 +150,7 @@ class PakerAds(private val context: Context) {
             title.paint.measureText(name) + open.paint.measureText(at) + px(8 + 20 + 4) + (if (icon) px(40) else 0) <= room
         }
         if (fits == null) open.text = "PakerSoft.com"
-        if (fits?.third != false) picture?.let { row.addView(ImageView(context).apply { tag = "adIcon"; setImageBitmap(it) }, LinearLayout.LayoutParams(px(32), px(32)).apply { marginEnd = px(8) }) }
+        if (fits?.third != false) picture?.let { row.addView(ImageView(context).apply { tag = "adIcon"; setImageBitmap(it) }, LinearLayout.LayoutParams(px(if (slim) 26 else 32), px(if (slim) 26 else 32)).apply { marginEnd = px(8) }) }
         row.addView(title, LinearLayout.LayoutParams(wrap, wrap).apply { marginEnd = px(8) })
         row.addView(open)
         bar.addView(row, LinearLayout.LayoutParams(0, wrap, 1f))

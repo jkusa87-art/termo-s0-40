@@ -246,12 +246,14 @@ class MainActivity : Activity() {
             addView(header, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
             addView(main, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
             addView(status, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-            addView(banner.bar, LinearLayout.LayoutParams(MATCH_PARENT, dp(PakerAds.HEIGHT)))
+            addView(banner.bar, LinearLayout.LayoutParams(MATCH_PARENT, banner.height))
+            clipToPadding = false
         }
         applyTexts(); applyTheme()
         root.setOnApplyWindowInsetsListener { v, ins ->
             val b = ins.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
             if (fullscreen) v.setPadding(0, 0, 0, 0) else v.setPadding(b.left, b.top, b.right, b.bottom)
+            if (fullscreen) banner.edge(0, 0) else banner.edge(b.left, b.right)
             val cut = ins.getInsets(WindowInsets.Type.displayCutout())
             view.insetRight = cut.right
             (exitFullscreen.layoutParams as FrameLayout.LayoutParams).let {
@@ -267,6 +269,7 @@ class MainActivity : Activity() {
         main.orientation = if (tall) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
         picture.layoutParams = if (tall) LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f) else LinearLayout.LayoutParams(0, MATCH_PARENT, 1f)
         side.layoutParams = if (tall) LinearLayout.LayoutParams(MATCH_PARENT, minOf(dp(306), dp(resources.configuration.screenHeightDp) * 45 / 100)) else LinearLayout.LayoutParams(dp(250), MATCH_PARENT)
+        if (this::header.isInitialized) { val v = if (tall) 5 else 3; header.setPadding(dp(12), dp(v), dp(12), dp(v)); root.requestApplyInsets() }
         turnPicture()
     }
 
