@@ -17,8 +17,8 @@ android {
         applicationId = "io.github.jkusa87art.termos040"
         minSdk = 31
         targetSdk = 36
-        versionCode = 21
-        versionName = "0.9.14"
+        versionCode = 22
+        versionName = "0.9.15"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += "arm64-v8a" }
     }
