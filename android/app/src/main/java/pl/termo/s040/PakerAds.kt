@@ -159,8 +159,8 @@ class PakerAds(private val context: Context) {
     /** „Prześlij uwagi”: Centrum zgłoszeń, skąd e-mail idzie na pakersoft@gmail.com. Przekazujemy tylko program, wersję, platformę i język. */
     private fun feedbackButton() = TextView(context).apply {
         val title = FEEDBACK[language] ?: FEEDBACK.getValue("en")
-        tag = "adFeedback"; text = "✉"; gravity = Gravity.CENTER; contentDescription = title; tooltipText = title
-        setTextColor(ink); setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f); setPadding(0, 0, 0, px(1)); isFocusable = true
+        tag = "adFeedback"; foreground = PakerEnvelope(this, px(18).toFloat()); gravity = Gravity.CENTER; contentDescription = title; tooltipText = title
+        setTextColor(ink); setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f); isFocusable = true
         val v = px(if (slim) 2 else 9)
         background = android.graphics.drawable.InsetDrawable(GradientDrawable().apply { shape = GradientDrawable.OVAL; setStroke(px(1), Color.argb(150, 128, 128, 128)) }, px(9), v, px(9), v)
         setOnClickListener {

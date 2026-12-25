@@ -51,6 +51,9 @@ import java.util.Locale
 import kotlin.math.abs
 
 class MainActivity : Activity() {
+    /** Pilot telewizora i klawiatura: strzałki chodzą po przyciskach. */
+    override fun dispatchKeyEvent(e: android.view.KeyEvent) = PakerPilot.key(this, e) || super.dispatchKeyEvent(e)
+
     companion object {
         private const val TAG = "Termo"
         private val EMISSIVITY = listOf(
@@ -266,6 +269,7 @@ class MainActivity : Activity() {
             ins
         }
         setContentView(root)
+        PakerPilot.attach(window)
     }
     /** Telefon poziomo: przyciski po prawej. Pionowo: obraz u gory, przyciski pod nim. */
     private fun arrange() {
