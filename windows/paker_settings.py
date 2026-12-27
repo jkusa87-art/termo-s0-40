@@ -8,6 +8,8 @@ SYSTEM = {"pl": "System", "en": "System", "zh": "系统", "de": "System", "fr": 
 
 FOLDER = {'en': ('Save folder', 'Change', 'Default'), 'pl': ('Folder zapisu', 'Zmień', 'Domyślny'), 'de': ('Speicherordner', 'Ändern', 'Standard'), 'fr': ('Dossier d’enregistrement', 'Modifier', 'Par défaut'), 'es': ('Carpeta de guardado', 'Cambiar', 'Predeterminada'), 'it': ('Cartella di salvataggio', 'Cambia', 'Predefinita'), 'pt': ('Pasta de gravação', 'Alterar', 'Predefinida'), 'nl': ('Opslagmap', 'Wijzigen', 'Standaard'), 'cs': ('Složka pro ukládání', 'Změnit', 'Výchozí'), 'sk': ('Priečinok na ukladanie', 'Zmeniť', 'Predvolený'), 'uk': ('Папка збереження', 'Змінити', 'Типова'), 'ru': ('Папка сохранения', 'Изменить', 'По умолчанию'), 'tr': ('Kayıt klasörü', 'Değiştir', 'Varsayılan'), 'zh': ('保存文件夹', '更改', '默认')}
 
+HOW = {'pl': 'Jak to działa', 'en': 'How it works', 'de': 'So funktioniert es', 'fr': 'Comment ça marche', 'es': 'Cómo funciona', 'it': 'Come funziona', 'pt': 'Como funciona', 'nl': 'Zo werkt het', 'cs': 'Jak to funguje', 'sk': 'Ako to funguje', 'uk': 'Як це працює', 'ru': 'Как это работает', 'tr': 'Nasıl çalışır', 'zh': '使用方法'}  # instrukcja: pakersoft.com/pomoc
+
 
 class SettingsDialog(QtWidgets.QDialog):
     """Zmiany działają od razu; okno zamyka OK, Enter, Esc albo X."""
@@ -45,6 +47,13 @@ class SettingsDialog(QtWidgets.QDialog):
             b.setMinimumWidth(0)
             frow.addWidget(b, 1 if key == "open" else 0)
         root.addLayout(frow)
+        self.how = QtWidgets.QPushButton()
+        self.how.setFixedHeight(40)
+        self.how.setAutoDefault(False)
+        self.how.setCursor(QtCore.Qt.PointingHandCursor)
+        self.how.clicked.connect(self._guide)
+        root.addSpacing(4)
+        root.addWidget(self.how)
         foot = QtWidgets.QHBoxLayout()
         self.link = QtWidgets.QLabel()
         self.link.linkActivated.connect(lambda _: QtGui.QDesktopServices.openUrl(QtCore.QUrl(page)))
@@ -80,6 +89,9 @@ class SettingsDialog(QtWidgets.QDialog):
         self.language = code
         self.owner.set_language(None if code == "auto" else code)
         self.refresh()
+
+    def _guide(self):
+        QtGui.QDesktopServices.openUrl(QtCore.QUrl(f"https://pakersoft.com/pomoc/?app=termo-s0-40&lang={self.lang()}&theme={'dark' if self.owner._dark else 'light'}"))
 
     def _pick(self):
         d = QtWidgets.QFileDialog.getExistingDirectory(self, FOLDER[self.lang()][0], self.owner.ready_folder())
@@ -117,5 +129,7 @@ class SettingsDialog(QtWidgets.QDialog):
         self.folder["pick"].setText(change)
         self.folder["reset"].setText(default)
         self.folder["reset"].setVisible(not o.folder_standard)
+        self.how.setText(HOW[self.lang()])
+        self.how.setStyleSheet("text-align: center; font-weight: 600;")
         self.head.setText(f"<b>{t('language')}</b>")
         self.link.setText(f"<a href='x' style='color: {'#7dbbff' if dark else '#0b63b8'}'>{t('page')}</a> · {self.version}")
