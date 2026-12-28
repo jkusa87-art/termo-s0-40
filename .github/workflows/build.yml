@@ -2,7 +2,7 @@ name: Test and release
 on:
   pull_request:
   push:
-    branches: [main, 'wydaj-v*']
+    branches: [main, 'test-*', 'wydaj-v*']
   workflow_dispatch:
 permissions:
   contents: read
