@@ -146,6 +146,7 @@ class MainActivity : Activity() {
         val f = IntentFilter(actionPerm).apply { addAction(UsbManager.ACTION_USB_DEVICE_DETACHED) }
         registerReceiver(receiver, f, RECEIVER_NOT_EXPORTED)
         log("Termo S0-40 ${packageManager.getPackageInfo(packageName, 0).versionName}")
+        PakerWersja.check(this, "termo-s0-40", I18n.lang.code)
     }
 
     override fun onResume() { super.onResume(); active = true; if (camera == null && !cameraPermissionPending && stateKey != "denied") findAndOpen(false) }
