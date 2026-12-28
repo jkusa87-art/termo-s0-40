@@ -244,5 +244,5 @@ jobs:
           test -f dist/TermoS040-0.9.17-windows.zip
           test -f dist/Termo-Windows.exe
           (cd dist && sha256sum *.apk *.zip *.exe > SHA256SUMS.txt)
-          gh release create v0.9.17 dist/* --target "$GITHUB_SHA" --title "Termo S0-40 by Paker 0.9.17" --notes "W ustawieniach jest przycisk „Jak to działa”: krótka, animowana instrukcja programu w Twoim języku (potrzebny jest internet). / Settings now have a “How it works” button: a short animated guide in your language (internet required)."
+          gh release create v0.9.17 dist/* --target "$GITHUB_SHA" --title "Termo S0-40 by Paker 0.9.17" --notes "Gdy wyjdzie nowa wersja, program sam o tym powie: „Aktualizuj” albo „Pomiń”. When a new version is out, the app now tells you: “Update” or “Skip”."
 
