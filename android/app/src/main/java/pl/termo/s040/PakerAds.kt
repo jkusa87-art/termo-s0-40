@@ -32,7 +32,7 @@ class PakerAds(private val context: Context) {
         const val SITE = "https://pakersoft.com/"
         private val HOSTS = setOf("pakersoft.com", "jkusa87-art.github.io")
         const val HEIGHT = 48                                   // dp, wspolna wysokosc paska
-        private val BRAND = Color.parseColor("#f08a24")
+        private val BRAND = Color.parseColor("#f97316")
         private val LINE = Color.argb(90, 128, 128, 128)
         const val ME = "termo-s0-40"
     }

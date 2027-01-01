@@ -95,9 +95,9 @@ class MainActivity : Activity() {
     private var ready = false
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
     private fun dark() = theme == "dark" || (theme == "system" && (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES)
-    private fun ink() = Color.parseColor(if (dark()) "#f1f5f9" else "#142333")
-    private fun surface() = Color.parseColor(if (dark()) "#253345" else "#ffffff")
-    private fun panel() = Color.parseColor(if (dark()) "#172231" else "#edf2f7")
+    private fun ink() = Color.parseColor(if (dark()) "#f3f6fb" else "#101828")
+    private fun surface() = Color.parseColor(if (dark()) "#1f283a" else "#ffffff")
+    private fun panel() = Color.parseColor(if (dark()) "#141b2a" else "#f6f7fa")
     private fun circle(color: Int, radius: Int = 18) = GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
     private fun dialog() = AlertDialog.Builder(this, if (dark()) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
     private fun page() { try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://pakersoft.com/?app=termo-s0-40#narzedzia"))) } catch (_: Exception) {} }
@@ -364,7 +364,7 @@ class MainActivity : Activity() {
             val enabled = ControlPolicy.enabled(key, ready && view.current() != null, recorder.active)
             b.isEnabled = enabled
             val selected = (key == "area" && view.areaMode) || (key == "record" && recorder.active) || (key == "range" && highRange) || (key == "log" && logView.visibility == View.VISIBLE)
-            b.background = circle(if (selected) Color.parseColor("#ed8a24") else surface(), 9)
+            b.background = circle(if (selected) Color.parseColor("#f97316") else surface(), 9)
             b.setTextColor(if (selected) Color.BLACK else ink()); b.alpha = if (enabled) 1f else 0.45f
         }
     }

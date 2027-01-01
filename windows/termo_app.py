@@ -28,7 +28,7 @@ from paker_settings import SettingsDialog
 
 APP_NAME = "Termo S0-40 by Paker"
 PAGE = "https://pakersoft.com/?app=termo-s0-40#narzedzia"
-VERSION = "0.9.17"
+VERSION = "0.9.18"
 ROWS_META = 4
 # rozmiar ramki (szer, wys z liniami danych) -> rozmiary, dla których ht301_hacklib ma parametry
 FRAME_SIZES = {(240, 184), (256, 196), (384, 292), (640, 516)}
@@ -708,24 +708,24 @@ class MainWindow(QtWidgets.QMainWindow):
             return
         self._dark = dark
         pal = QtGui.QPalette()
-        for role, col in [(QtGui.QPalette.Window, "#182433" if dark else "#edf2f7"),
-                          (QtGui.QPalette.WindowText, "#f1f5f9" if dark else "#142333"),
-                          (QtGui.QPalette.Base, "#172231" if dark else "#ffffff"),
-                          (QtGui.QPalette.Text, "#f1f5f9" if dark else "#142333"),
-                          (QtGui.QPalette.Button, "#253345" if dark else "#ffffff"),
-                          (QtGui.QPalette.ButtonText, "#f1f5f9" if dark else "#142333"),
-                          (QtGui.QPalette.Highlight, "#ed8a24")]:
+        for role, col in [(QtGui.QPalette.Window, "#141b2a" if dark else "#f6f7fa"),
+                          (QtGui.QPalette.WindowText, "#f3f6fb" if dark else "#101828"),
+                          (QtGui.QPalette.Base, "#0b101b" if dark else "#ffffff"),
+                          (QtGui.QPalette.Text, "#f3f6fb" if dark else "#101828"),
+                          (QtGui.QPalette.Button, "#1f283a" if dark else "#ffffff"),
+                          (QtGui.QPalette.ButtonText, "#f3f6fb" if dark else "#101828"),
+                          (QtGui.QPalette.Highlight, "#f97316")]:
             pal.setColor(role, QtGui.QColor(col))
         for role in (QtGui.QPalette.WindowText, QtGui.QPalette.Text, QtGui.QPalette.ButtonText):
             pal.setColor(QtGui.QPalette.Disabled, role, QtGui.QColor("#8795a3"))
         QtWidgets.QApplication.setPalette(pal)
         # Elementy z własnym stylem nie przejmują nowej palety, więc kolor dostają wprost.
-        self.ink = ink = "#f1f5f9" if dark else "#142333"
+        self.ink = ink = "#f3f6fb" if dark else "#101828"
         self.brand.setStyleSheet(f"font-weight: 700; font-size: 15px; color: {ink}")
         self.settings_button.setStyleSheet("QToolButton { border: 2px solid rgba(127,127,127,115); border-radius: 18px; background: transparent; }"
-                                           "QToolButton:hover, QToolButton:focus { border-color: #3b9eff; }")
+                                           "QToolButton:hover, QToolButton:focus { border-color: #f97316; }")
         self.apply_icons()
-        self.hint.setStyleSheet("color: " + ("#aab6c3" if dark else "#526273"))
+        self.hint.setStyleSheet("color: " + ("#b3bfd3" if dark else "#4b5870"))
         self.banner.set_ink(ink)
         self.view.update()
 
@@ -738,8 +738,8 @@ class MainWindow(QtWidgets.QMainWindow):
         ready = self.view.data is not None
         for b, key in self.tr_buttons:
             b.setEnabled(ready or key in ("log", "folder") or (key == "record" and self.writer is not None))
-        self.btn_area.setStyleSheet("background: #ed8a24; color: black" if self.view.area_mode else "")
-        self.btn_range.setStyleSheet("background: #ed8a24; color: black" if self.high_range else "")
+        self.btn_area.setStyleSheet("background: #f97316; color: black" if self.view.area_mode else "")
+        self.btn_range.setStyleSheet("background: #f97316; color: black" if self.high_range else "")
 
     def apply_texts(self):
         self.setWindowTitle(f"{APP_NAME} {VERSION} – {t('title')}")

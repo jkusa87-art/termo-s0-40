@@ -104,13 +104,13 @@ class SettingsDialog(QtWidgets.QDialog):
 
     def refresh(self):
         t, o, dark = self.t, self.owner, self.owner._dark
-        ink, back, line, on = ("#f1f5f9", "#253345", "#46586d", "#3d2f1e") if dark else ("#142333", "#ffffff", "#c3cdd8", "#fff1e0")
+        ink, back, line, on = ("#f3f6fb", "#1f283a", "#263147", "#3a2a20") if dark else ("#101828", "#ffffff", "#e1e6ee", "#fff1e6")
         self.setWindowTitle(t("settings"))
         self.setStyleSheet(
-            f"QDialog {{ background: {'#182433' if dark else '#edf2f7'}; }} QLabel {{ color: {ink}; }}"
+            f"QDialog {{ background: {'#141b2a' if dark else '#f6f7fa'}; }} QLabel {{ color: {ink}; }}"
             f"QPushButton {{ color: {ink}; background: {back}; border: 1px solid {line}; border-radius: 9px; padding: 0 12px; text-align: left; font-size: 13px; }}"
-            f"QPushButton:hover, QPushButton:focus {{ border-color: #3b9eff; }} QPushButton:checked {{ background: {on}; border: 2px solid #ed8a24; }}"
-            "QPushButton:default { background: #ed8a24; border-color: #ed8a24; color: #1b1206; font-weight: 700; text-align: center; }")
+            f"QPushButton:hover, QPushButton:focus {{ border-color: #f97316; }} QPushButton:checked {{ background: {on}; border: 2px solid #f97316; }}"
+            "QPushButton:default { background: #f97316; border-color: #f97316; color: #101828; font-weight: 700; text-align: center; }")
         for mode, b in self.modes.items():
             b.setText(SYSTEM[self.lang()] if mode == "system" else t("theme_" + mode))
             b.setIcon(paker_icons.theme(mode, ink))
@@ -132,4 +132,4 @@ class SettingsDialog(QtWidgets.QDialog):
         self.how.setText(HOW[self.lang()])
         self.how.setStyleSheet("text-align: center; font-weight: 600;")
         self.head.setText(f"<b>{t('language')}</b>")
-        self.link.setText(f"<a href='x' style='color: {'#7dbbff' if dark else '#0b63b8'}'>{t('page')}</a> · {self.version}")
+        self.link.setText(f"<a href='x' style='color: {'#fdba74' if dark else '#9a3412'}'>{t('page')}</a> · {self.version}")

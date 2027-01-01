@@ -110,7 +110,7 @@ class PakerBanner(QtWidgets.QWidget):
         self.feedback.setFixedHeight(28)
         self.feedback.setCursor(QtCore.Qt.PointingHandCursor)
         self.feedback.clicked.connect(self.open_feedback)
-        self.set_ink("#142333")
+        self.set_ink("#101828")
         self.open.clicked.connect(self.open_page)
         layout.addStretch(1)         # wyśrodkowana grupa, jak we wspólnym paker-ads.js
         for w in (self.image, self.title, self.sub, self.open):
@@ -138,7 +138,7 @@ class PakerBanner(QtWidgets.QWidget):
         """Kolor napisów zgodny z motywem okna."""
         self.title.setStyleSheet(f"font-weight: 600; color: {ink}")
         self.sub.setStyleSheet(f"color: {ink}")
-        self.open.setStyleSheet(f"QPushButton {{ border: 2px solid #f08a24; border-radius: 13px; padding: 0 12px; font-weight: 700; background: transparent; color: {ink}; }}")
+        self.open.setStyleSheet(f"QPushButton {{ border: 2px solid #f97316; border-radius: 13px; padding: 0 12px; font-weight: 700; background: transparent; color: {ink}; }}")
         self.feedback.setStyleSheet(f"QPushButton {{ border: 1px solid rgba(128,128,128,150); border-radius: 13px; padding: 0 12px; font-weight: 600; background: transparent; color: {ink}; }}")
 
     def suspend(self, on):
