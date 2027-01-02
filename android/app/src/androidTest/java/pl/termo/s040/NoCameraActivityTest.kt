@@ -16,6 +16,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.platform.app.InstrumentationRegistry
@@ -113,23 +114,27 @@ class NoCameraActivityTest {
             onView(tag("retry")).perform(click())
             scenario.onActivity { checkNoCamera(it) }
             onView(tag("settings")).perform(click())
-            onView(withText("Dark")).perform(click())
+            onView(withText("Appearance")).perform(click(), click()) // one button: automatic, light, dark
+            SystemClock.sleep(1800) // the menu closes by itself and applies the choice
             assertEquals("dark", prefs.getString("theme", null))
             onView(tag("settings")).perform(click())
-            onView(withText("Light")).perform(click())
+            onView(withText("Appearance")).perform(click(), click()) // one button: automatic, light, dark
+            SystemClock.sleep(1800) // the menu closes by itself and applies the choice
             assertEquals("light", prefs.getString("theme", null))
             onView(tag("settings")).perform(click())
-            onView(withText("System")).perform(click())
+            onView(withText("Appearance")).perform(click(), click()) // one button: automatic, light, dark
+            SystemClock.sleep(1800) // the menu closes by itself and applies the choice
             assertEquals("system", prefs.getString("theme", null))
             onView(tag("settings")).perform(click())
-            onView(withText("Deutsch")).perform(click())
+            onView(withText("Language")).perform(click())
+            onView(withText("Deutsch")).perform(scrollTo(), click())
             assertEquals("de", prefs.getString("lang", null))
             scenario.onActivity { a ->
                 checkNoCamera(a)
                 assertEquals("Keine USB-Kamera", a.window.decorView.findViewWithTag<TextView>("cameraStatus").text.toString())
             }
             onView(tag("settings")).perform(click())
-            onView(withText("Einstellungen")).check(matches(isDisplayed()))
+            onView(withText("Darstellung")).check(matches(isDisplayed()))
             pressBack()
             scenario.onActivity { a -> a.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE }
             // Existing sensor-landscape behavior includes both landscape directions.
@@ -139,7 +144,7 @@ class NoCameraActivityTest {
                 checkNoCamera(a)
             }
             onView(tag("settings")).perform(click())
-            onView(withText("Einstellungen")).check(matches(isDisplayed()))
+            onView(withText("Darstellung")).check(matches(isDisplayed()))
             pressBack() // dismiss dialog, not the application
             scenario.onActivity { checkNoCamera(it) }
         }
