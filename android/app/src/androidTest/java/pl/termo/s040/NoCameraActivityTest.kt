@@ -134,7 +134,7 @@ class NoCameraActivityTest {
                 assertEquals("Keine USB-Kamera", a.window.decorView.findViewWithTag<TextView>("cameraStatus").text.toString())
             }
             onView(tag("settings")).perform(click())
-            onView(withText("Darstellung")).check(matches(isDisplayed()))
+            onView(withText("Design")).check(matches(isDisplayed()))
             pressBack()
             scenario.onActivity { a -> a.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE }
             // Existing sensor-landscape behavior includes both landscape directions.
@@ -144,7 +144,7 @@ class NoCameraActivityTest {
                 checkNoCamera(a)
             }
             onView(tag("settings")).perform(click())
-            onView(withText("Darstellung")).check(matches(isDisplayed()))
+            onView(withText("Design")).check(matches(isDisplayed()))
             pressBack() // dismiss dialog, not the application
             scenario.onActivity { checkNoCamera(it) }
         }
