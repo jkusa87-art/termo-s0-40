@@ -331,7 +331,7 @@ class MainActivity : Activity() {
 
     private fun settings() {
         val modes = listOf("system", "light", "dark"); val saved = prefs.getString("lang", null)
-        PakerSettings(this, dark()).show(I18n.t("settings"), I18n.t("cancel"), modes.map { I18n.t("theme_" + it) }, modes.indexOf(theme), I18n.t("language"), I18n.t("language_system"),
+        PakerSettings(this, dark(), I18n.lang.code).show(I18n.t("settings"), I18n.t("cancel"), modes.map { I18n.t("theme_" + it) }, modes.indexOf(theme), I18n.t("language"), I18n.t("language_system"),
             I18n.Lang.entries.map { it.code to it.label }, saved,
             listOf<Pair<String, () -> Unit>>(PakerSettings.guide(this, "termo-s0-40", I18n.lang.code, dark()), (I18n.t("save_folder") + ": " + PakerFolder.label(this)) to { folder() }, I18n.t("page") to { page() }, I18n.t("about") to {
                 dialog().setTitle(I18n.APP_NAME).setMessage("v" + packageManager.getPackageInfo(packageName, 0).versionName + "\nPaker · pakersoft.com · GPL-3.0\nhttps://github.com/jkusa87-art/termo-s0-40").setPositiveButton("OK", null).show(); Unit }),

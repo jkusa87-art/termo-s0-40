@@ -25,7 +25,7 @@ Always the latest version. Free, no account needed.
 | System | File |
 |---|---|
 | **Windows 10 and 11** | [`Termo-Windows.exe`](https://github.com/jkusa87-art/termo-s0-40/releases/latest/download/Termo-Windows.exe) |
-| **Android** | [`TermoS040-Paker-0.9.18.apk`](https://github.com/jkusa87-art/termo-s0-40/releases/latest) |
+| **Android** | [`TermoS040-Paker-0.9.19.apk`](https://github.com/jkusa87-art/termo-s0-40/releases/latest) |
 
 Windows may show a SmartScreen warning because the files have no paid digital signature. Checksums are in `SHA256SUMS.txt` next to the release.
 
